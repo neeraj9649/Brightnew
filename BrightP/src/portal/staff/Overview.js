@@ -115,7 +115,15 @@ function EmployeeOverview() {
   const dot = (p) => (p === 'high' ? '#d9453b' : p === 'medium' ? '#e3a22c' : '#b9bfc7');
 
   return (
-    <StaffShell title={`${greeting()}, ${memberName(userData).split(' ')[0]}`} sub="Here’s your workspace for today." actions={<div className="pt-row" style={{ gap: 10 }}><Calendar size={20} style={{ color: 'var(--pt-muted)' }} /><div style={{ textAlign: 'right' }}><strong style={{ color: 'var(--pt-navy)', fontSize: 13 }}>{todayLabel()}</strong><div className="pt-tiny">Bright Wings • Employee Workspace</div></div></div>}>
+    <StaffShell title={`${greeting()}, ${memberName(userData).split(' ')[0]}`} sub="Here’s your workspace for today." actions={
+      <div style={{ textAlign: 'right' }}>
+        <div className="pt-row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+          <Calendar size={16} aria-hidden="true" style={{ color: 'var(--pt-muted)' }} />
+          <strong style={{ color: 'var(--pt-navy)', fontSize: 13 }}>{todayLabel()}</strong>
+        </div>
+        <div className="pt-tiny">Bright Wings • Employee Workspace</div>
+      </div>
+    }>
       <StaffCodeCard />
       <div className="pt-stack lg">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
