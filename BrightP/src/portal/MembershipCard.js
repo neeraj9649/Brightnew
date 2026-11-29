@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { toPng } from 'html-to-image';
 import { Database, Plane, RefreshCw, Star } from 'lucide-react';
-import BrightLogo from '../assets/BrightLogo.webp';
+import BrightLogo from '../assets/BrightLogoFull.webp';
 import frontArt from '../assets/card-front.jpg';
 import backArt from '../assets/card-back.jpg';
 
@@ -40,7 +40,6 @@ function Brand({ className = '' }) {
   return (
     <div className={`bwc-brand ${className}`}>
       <img src={BrightLogo} alt="" crossOrigin="anonymous" />
-      <span><b>Bright Wings</b><small>TRAVEL &amp; TOURISM</small></span>
     </div>
   );
 }

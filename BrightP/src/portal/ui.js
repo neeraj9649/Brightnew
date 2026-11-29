@@ -9,6 +9,7 @@ import { api } from '../services/api';
 import { fileUrl } from '../services/storage';
 import { useBooking } from '../contexts/BookingContext';
 import BrightLogo from '../assets/BrightLogo.webp';
+import BrightLogoFull from '../assets/BrightLogoFull.webp';
 import DatePicker from './DatePicker';
 import chairs from '../assets/travel/hero-palace.jpg';
 import coast from '../assets/travel/hero-coast.jpg';
@@ -332,8 +333,7 @@ export function Shell({ active, children, wide = false, topbar = true, hideNav =
         {!hideNav && (
           <aside className="pt-desk-side" aria-label="Primary">
             <button type="button" className="pt-desk-brand" onClick={() => navigate('/dashboard')}>
-              <img src={BrightLogo} alt="" />
-              <span><b>Bright Wings</b><small>YOUR JOURNEY, OUR WINGS</small></span>
+              <img src={BrightLogoFull} alt="Bright Wings dashboard" />
             </button>
             <nav className="pt-desk-nav">
               {NAV.map(({ key, label, path, Icon }) => (
