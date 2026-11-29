@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ChartNoAxesColumn, CircleAlert, Eye, EyeOff, Gift, IdCard, Plane, ShieldCheck, Smartphone, Star, Ticket, User, Wallet } from 'lucide-react';
 import { api } from '../../services/api';
-import { BrightLogo, Field, Notice, PhoneField, PinBoxes, fmtNum, formatPhone, useAsync } from '../ui';
+import { Field, Notice, PhoneField, PinBoxes, fmtNum, formatPhone, useAsync } from '../ui';
 import { PHOTO } from '../photos';
+import brightLogo from '../../assets/BrightLogoFull.webp';
 
 /* ------------------------------------------------------- one-time code step */
 
@@ -85,7 +86,7 @@ export function DeskLogin({ title = 'Welcome back', lede, errors, busy, onSubmit
   return (
     <div className="pt-app da2-login">
       <section className="da2-left">
-        <button type="button" className="da2-logo" onClick={() => navigate('/')} aria-label="Bright Wings home"><img src={BrightLogo} alt="" /><span><b>Bright Wings</b><small>Travel further together</small></span></button>
+        <button type="button" className="da2-logo" onClick={() => navigate('/')} aria-label="Bright Wings home"><img src={brightLogo} alt="" /></button>
         <form onSubmit={onSubmit} noValidate className="da2-form">
           <div className="dp-eyebrow" style={{ padding: 0, color: '#b8832a', fontSize: 12 }}>BRIGHT WINGS LOYALTY PORTAL</div>
           <h1 className="pt-title da2-title">{title}</h1>
