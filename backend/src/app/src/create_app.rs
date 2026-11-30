@@ -1,7 +1,7 @@
 use crate::container::Container;
 use crate::routers::{
     admin_portal, analytics, auth, blog, bookings, cards, crm, enquiries, financials, health, loyalty, media, member,
-    notifications, portal, redemptions, referral, rewards, support, tours, uploads, workflow,
+    notifications, portal, redemptions, referral, rewards, stories, support, tours, uploads, workflow,
 };
 use actix_cors::Cors;
 use actix_web::body::MessageBody;
@@ -91,6 +91,7 @@ pub fn create_app(
         .configure(crate::routers::services::services_routes)
         .configure(blog::blog_routes)
         .configure(tours::tours_routes)
+        .configure(stories::stories_routes)
         .configure(media::media_routes)
         .configure(member::member_routes)
         .configure(admin_portal::admin_portal_routes)

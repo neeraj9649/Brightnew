@@ -128,6 +128,18 @@ async fn update(pool: web::Data<PgPool>, slug: web::Path<String>, body: web::Jso
     Ok(ApiResponse(json!({ "slug": slug.as_str() })))
 }
 
+async fn delete(pool: web::Data<PgPool>, slug: web::Path<String>) -> Result<ApiResponse<Value>, ApiError> {
+    let deleted = sqlx::query("DELETE FROM website_services WHERE slug = $1")
+        .bind(slug.as_str())
+        .execute(pool.get_ref())
+        .await
+        .map_err(base::error::internal)?;
+    if deleted.rows_affected() == 0 {
+        return Err(ApiError::new("This service does not exist.", 404));
+    }
+    Ok(ApiResponse(json!({ "slug": slug.as_str() })))
+}
+
 pub fn services_routes(cfg: &mut web::ServiceConfig) {
     cfg.route("/public/services", web::get().to(public_list))
         .route("/public/services/{slug}", web::get().to(detail))
@@ -135,7 +147,8 @@ pub fn services_routes(cfg: &mut web::ServiceConfig) {
             .wrap(from_fn(|req, next| async move { check_permission_middleware(req, next, role::ADMIN_ONLY).await }))
             .route("", web::get().to(admin_list))
             .route("", web::post().to(create))
-            .route("/{slug}", web::put().to(update)));
+            .route("/{slug}", web::put().to(update))
+            .route("/{slug}", web::delete().to(delete)));
 }
 
 #[cfg(test)]

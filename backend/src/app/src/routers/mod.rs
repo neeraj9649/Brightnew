@@ -19,5 +19,6 @@ pub mod rewards;
 pub mod uploads;
 pub mod workflow;
 pub mod support;
+pub mod stories;
 pub mod tours;
 pub mod services;

@@ -840,6 +840,37 @@ async fn review_status_handler(
     Ok(ApiResponse(json!({ "id": *id, "status": body.status })))
 }
 
+async fn delete_tour_handler(
+    pool: web::Data<PgPool>,
+    id: web::Path<Uuid>,
+) -> Result<ApiResponse<Value>, ApiError> {
+    let id = id.into_inner();
+    let mut tx = pool.begin().await.map_err(internal)?;
+    // Block concurrent review inserts until both the tour and its reviews are removed.
+    let exists = sqlx::query_scalar::<_, Uuid>("SELECT id FROM tours WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(internal)?;
+    if exists.is_none() {
+        return Err(ApiError::new("This tour was not found", 404));
+    }
+
+    sqlx::query("DELETE FROM tour_reviews WHERE tour_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(internal)?;
+    sqlx::query("DELETE FROM tours WHERE id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(internal)?;
+    tx.commit().await.map_err(internal)?;
+
+    Ok(ApiResponse(json!({ "id": id })))
+}
+
 pub fn tours_routes(cfg: &mut ServiceConfig) {
     // Plain routes, not a `/public` scope: other /public/* routes live in other routers,
     // and actix scopes do not fall through.
@@ -858,6 +889,7 @@ pub fn tours_routes(cfg: &mut ServiceConfig) {
                 .route("/items", web::get().to(list_admin_handler))
                 .route("/items", web::post().to(create_tour_handler))
                 .route("/items/{id}", web::put().to(update_tour_handler))
+                .route("/items/{id}", web::delete().to(delete_tour_handler))
                 .route("/items/{id}/publication", web::patch().to(set_publication_handler))
                 .route("/reviews", web::get().to(list_reviews_handler))
                 .route("/reviews/{id}", web::put().to(review_status_handler)),

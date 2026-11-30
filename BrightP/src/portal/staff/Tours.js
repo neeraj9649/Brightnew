@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Map as MapIcon, MessageSquare, Pencil, Plus, Star, Upload, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../services/api';
 import { Card, Empty, ErrorState, Skeleton, Tabs, fmtDateTime, useAsync } from '../ui';
 import StaffShell from './StaffShell';
 import TourDrawer from './TourDrawer';
-import WebsiteCatalogueCard, { catalogueGridStyle } from './WebsiteCatalogueCard';
+import WebsiteCatalogueCard, { CatalogueDeleteButton, catalogueGridStyle } from './WebsiteCatalogueCard';
 
 // Tours appear on the public website (Tours list, home page, tour pages).
 const WEBSITE = 'https://brightwingstravel.com';
@@ -35,6 +35,12 @@ export default function Tours() {
   const list = useAsync(() => api.get(`/admin/tours/items?catalog=true&limit=${PAGE}&offset=${offset}`), [offset]);
   const [edit, setEdit] = useState(undefined); // undefined = closed, null = new, object = editing
   const pending = list.data?.pending_reviews || 0;
+  const total = list.data?.total;
+  useEffect(() => {
+    if (!list.loading && !list.error && total !== undefined && offset > 0 && offset >= total) {
+      setOffset(Math.floor(Math.max(0, total - 1) / PAGE) * PAGE);
+    }
+  }, [list.loading, list.error, total, offset]);
 
   const [updating, setUpdating] = useState(null);
   const togglePublished = async (tour) => {
@@ -100,6 +106,7 @@ export default function Tours() {
                 <button type="button" className="pt-btn ghost sm" onClick={() => setEdit(t)}><Pencil size={14} /> Edit</button>
                 <button type="button" className="pt-btn ghost sm" disabled={updating !== null} onClick={() => togglePublished(t)}>{t.is_published ? 'Hide' : 'Publish'}</button>
                 {t.is_published && <a className="pt-btn ghost sm" href={tourLink(t.id)} target="_blank" rel="noreferrer"><ExternalLink size={14} /> View</a>}
+                <CatalogueDeleteButton endpoint={`/admin/tours/items/${t.id}`} title={t.title} itemType="tour" onDeleted={list.reload} />
               </WebsiteCatalogueCard>
             ))}
           </div>

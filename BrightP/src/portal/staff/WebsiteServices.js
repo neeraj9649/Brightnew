@@ -6,7 +6,7 @@ import { Card, Empty, ErrorState, Field, Input, Modal, ModalHead, Skeleton, useA
 import StaffShell from './StaffShell';
 import { ImagePick } from './Blog';
 import { SERVICE_PHOTO } from '../photos';
-import WebsiteCatalogueCard, { catalogueGridStyle } from './WebsiteCatalogueCard';
+import WebsiteCatalogueCard, { CatalogueDeleteButton, catalogueGridStyle } from './WebsiteCatalogueCard';
 
 const endpoint = '/admin/website-services';
 const kinds = {
@@ -105,6 +105,7 @@ export default function WebsiteServices() {
           title={service.title} details={kinds[service.kind]} published={service.is_published}>
           <button type="button" className="pt-btn ghost sm" onClick={() => setEditing(service)}><Pencil size={14} /> Edit</button>
           {service.is_published && <a className="pt-btn ghost sm" href={`https://brightwingstravel.com/services/${encodeURIComponent(service.slug)}`} target="_blank" rel="noreferrer"><ExternalLink size={14} /> View</a>}
+          <CatalogueDeleteButton endpoint={`${endpoint}/${encodeURIComponent(service.slug)}`} title={service.title} itemType="service" onDeleted={list.reload} />
         </WebsiteCatalogueCard>
       ))}
     </div>

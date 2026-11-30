@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { api } from '../../services/api';
 import { Badge, Card } from '../ui';
 
 export const catalogueGridStyle = {
@@ -23,5 +26,31 @@ export default function WebsiteCatalogueCard({ image, title, details, published,
         <div className="pt-row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>{children}</div>
       </div>
     </Card>
+  );
+}
+
+export function CatalogueDeleteButton({ endpoint, title, itemType, onDeleted }) {
+  const [deleting, setDeleting] = useState(false);
+
+  async function remove() {
+    const reviews = itemType === 'tour' ? ' Its reviews will also be deleted.' : '';
+    if (!window.confirm(`Permanently delete “${title}”?${reviews}`)) return;
+
+    setDeleting(true);
+    try {
+      await api.delete(endpoint);
+      toast.success(itemType === 'tour' ? 'Tour deleted' : 'Service deleted');
+      await onDeleted();
+    } catch (error) {
+      toast.error(error.message || `Could not delete this ${itemType}`);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <button type="button" className="pt-btn danger sm" aria-label={`Delete ${title}`} disabled={deleting} onClick={remove}>
+      <Trash2 size={14} /> {deleting ? 'Deleting…' : 'Delete'}
+    </button>
   );
 }

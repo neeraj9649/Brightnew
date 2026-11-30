@@ -79,3 +79,18 @@ Migration `0041_clear_blog_data.sql` clears existing blog posts and comments onc
 The homepage Services section reads published cards from `GET /public/services`. Each card opens `/services/{slug}`, which reads the matching published record. A draft is visible only in BrightP. Website service enquiries use the same SMS verification, delivery queue and WhatsApp confirmation flow as tour enquiries. The API resolves the published service by slug and includes its title and link for the office.
 
 In BrightP, open **Website Services** to create a draft or edit a service. The editor manages the title, description, images, offers, benefits, display order and publishing. Every service uses the shared detailed enquiry form. The API creates the page slug from the initial title and preserves it during edits. Migration `0048_website_services.sql` copies the six existing service offerings into the editable catalogue. Deploy the backend before updating BrightP and the public website.
+
+
+## Deleting website catalogue entries
+
+Admins can permanently delete a service or tour from its card in the portal. The confirmation identifies the item and, for tours, explains that its reviews will also be deleted. Past enquiries are retained. The admin API uses `DELETE /admin/website-services/{slug}` and `DELETE /admin/tours/items/{id}`.
+
+## Traveller stories
+
+Admins create and edit stories under **Traveller Stories** in the portal sidebar. The location dropdown includes the standalone website destinations and locations from the tour catalogue. Each story needs a title, portrait thumbnail and description. Optional videos use direct HTTPS video file URLs, one per line.
+
+Saving makes the story public on the matching destination and package detail pages. **Show on homepage** is off by default and only controls the homepage carousel and its featured list. The homepage section is hidden when no stories are featured.
+
+`GET /public/stories` lists story cards and accepts `location`, `home=true`, `limit` and `offset`. `GET /public/stories/{id}` provides the full story for the website's `/stories/{id}` route. Admin-only `GET /admin/stories/locations` provides the dropdown options. Admins list and create stories with `GET` and `POST /admin/stories` and edit with `PUT /admin/stories/{id}`.
+
+Deploy the backend first so migration `0051_traveller_stories.sql` runs and the routes are available before publishing the portal and website.

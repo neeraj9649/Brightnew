@@ -91,7 +91,7 @@ function Comments({ onChange }) {
 }
 
 /** One image picker: uploads to the file store and keeps the public URL. */
-export function ImagePick({ value, onChange, label, onUploadChange }) {
+export function ImagePick({ value, onChange, label, onUploadChange, portrait = false }) {
   const ref = useRef(null);
   const [up, setUp] = useState(false);
   const upload = async (e) => {
@@ -99,11 +99,26 @@ export function ImagePick({ value, onChange, label, onUploadChange }) {
     if (!file) return;
     setUp(true);
     onUploadChange?.(true);
-    try { validateFile(file, 5 * 1024 * 1024, IMAGE_UPLOAD_TYPES); const { file_id: id, url } = await uploadProfileImage(file); onChange(url || fileUrl(id)); } catch (err) { toast.error(err.message || 'Upload failed'); } finally { setUp(false); onUploadChange?.(false); e.target.value = ''; }
+    try {
+      validateFile(file, 5 * 1024 * 1024, IMAGE_UPLOAD_TYPES);
+      if (portrait) {
+        const preview = URL.createObjectURL(file);
+        try {
+          const image = new Image();
+          image.src = preview;
+          await image.decode();
+          if (image.naturalWidth >= image.naturalHeight) throw new Error('Choose a portrait image taller than it is wide.');
+        } finally {
+          URL.revokeObjectURL(preview);
+        }
+      }
+      const { file_id: id, url } = await uploadProfileImage(file);
+      onChange(url || fileUrl(id));
+    } catch (err) { toast.error(err.message || 'Upload failed'); } finally { setUp(false); onUploadChange?.(false); e.target.value = ''; }
   };
   return (
     <div className="pt-row" style={{ gap: 12 }}>
-      {value ? <img src={value} alt="" style={{ width: 110, height: 70, objectFit: 'cover', borderRadius: 10 }} /> : <div style={{ width: 110, height: 70, borderRadius: 10, background: 'linear-gradient(135deg, #10283f, #c9963e)' }} />}
+      {value ? <img src={value} alt="" style={{ width: 110, height: portrait ? 146 : 70, objectFit: 'cover', borderRadius: 10 }} /> : <div style={{ width: 110, height: portrait ? 146 : 70, borderRadius: 10, background: 'linear-gradient(135deg, #10283f, #c9963e)' }} />}
       <div className="pt-row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <input ref={ref} type="file" hidden accept={IMAGE_UPLOAD_ACCEPT} onChange={upload} />
         <button type="button" className="pt-btn soft sm" disabled={up} onClick={() => ref.current?.click()}><Upload size={15} /> {up ? 'Uploading…' : value ? `Change ${label}` : `Upload ${label}`}</button>
