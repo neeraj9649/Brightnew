@@ -78,8 +78,8 @@ export default function Stories() {
   return <StaffShell active="stories" title="Traveller Stories"
     actions={<button type="button" className="pt-btn" disabled={!locations.data} onClick={() => setEditing(null)}><Plus size={17} /> New story</button>}>
     {(list.loading || locations.loading) && <Skeleton />}
-    {list.error && <ErrorState onRetry={list.reload}>{list.error}</ErrorState>}
-    {locations.error && <ErrorState onRetry={locations.reload}>{locations.error}</ErrorState>}
+    {list.error && <ErrorState title="Could not load stories" onRetry={list.reload}>{list.error.message}</ErrorState>}
+    {locations.error && <ErrorState title="Could not load story locations" onRetry={locations.reload}>{locations.error.message}</ErrorState>}
     {list.data?.length === 0 && <Empty title="No stories yet" />}
     <div style={catalogueGridStyle}>
       {list.data?.map((story) => <article key={story.id} className="pt-card pt-row" style={{ gap: 14, minWidth: 0 }}>
