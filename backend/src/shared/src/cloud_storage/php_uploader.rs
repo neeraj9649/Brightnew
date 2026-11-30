@@ -179,7 +179,8 @@ pub async fn upload_file_bytes_to_php_uploader(
 
     let file_id = Uuid::new_v4().to_string();
     let filename = uuid_filename(&file_id, original_filename);
-    let mut part = Part::bytes(body.to_vec()).file_name(filename);
+    let length = body.len() as u64;
+    let mut part = Part::stream_with_length(body, length).file_name(filename);
 
     if let Some(content_type) = content_type {
         part = part.mime_str(content_type).map_err(|error| {
@@ -202,6 +203,9 @@ pub async fn upload_file_bytes_to_php_uploader(
         .post(upload_url()?)
         .header("Expect", "")
         .multipart(form);
+    if key_namespace == "story-videos" {
+        request = request.timeout(std::time::Duration::from_secs(300));
+    }
     if let Some(token) = env_optional("PHP_UPLOADER_TOKEN") {
         request = request.header("X-Upload-Token", token);
     }

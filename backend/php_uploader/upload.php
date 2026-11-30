@@ -66,7 +66,9 @@ if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
     json_response(['success' => false, 'message' => 'Upload failed'], 400);
 }
 
-$maxFileSize = (int) ($config['max_file_size'] ?? (10 * 1024 * 1024));
+$namespace = clean_segment((string) ($_POST['namespace'] ?? 'files'), 'files');
+$isStoryVideo = $namespace === 'story-videos';
+$maxFileSize = $isStoryVideo ? 100000000 : (int) ($config['max_file_size'] ?? (10 * 1024 * 1024));
 if (($file['size'] ?? 0) <= 0 || ($file['size'] ?? 0) > $maxFileSize) {
     json_response(['success' => false, 'message' => 'Invalid file size'], 400);
 }
@@ -82,15 +84,19 @@ if ($extension === '') {
     $extension = 'bin';
 }
 
-$allowedExtensions = $config['allowed_extensions'] ?? [];
+$allowedExtensions = $isStoryVideo ? ['mp4', 'webm'] : ($config['allowed_extensions'] ?? []);
 if (is_array($allowedExtensions) && !in_array($extension, $allowedExtensions, true)) {
     json_response(['success' => false, 'message' => 'File extension not allowed'], 400);
+}
+
+$videoMimeTypes = ['mp4' => 'video/mp4', 'webm' => 'video/webm'];
+if ($isStoryVideo && mime_content_type((string) $file['tmp_name']) !== $videoMimeTypes[$extension]) {
+    json_response(['success' => false, 'message' => 'The file content does not match its video type'], 400);
 }
 
 // namespace / owner_id are kept in the metadata only: every file is stored flat in uploads/
 // as <file_id>.<ext> (the id is a random UUID, so names never clash). Files stored earlier in
 // uploads/<namespace>/<owner>/ keep working, because file.php reads each file's own relative_path.
-$namespace = clean_segment((string) ($_POST['namespace'] ?? 'files'), 'files');
 $ownerId = clean_segment((string) ($_POST['owner_id'] ?? 'general'), 'general');
 $filename = $fileId . '.' . $extension;
 $relativePath = $filename;

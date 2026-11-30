@@ -22,6 +22,9 @@ async function uploadFile(path, file) {
 export const uploadProfileImage = (file) =>
   uploadFile('/uploads/profile-image', file);
 
+export const uploadStoryVideo = (file) =>
+  uploadFile('/uploads/story-video', file);
+
 export const uploadBookingDocument = (file) =>
   uploadFile('/uploads/booking-document', file);
 

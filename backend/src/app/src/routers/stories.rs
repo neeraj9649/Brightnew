@@ -133,13 +133,13 @@ async fn save(
     for url in &mut story.videos {
         *url = url.trim().to_owned();
     }
-    if story.videos.len() > 10
+    if story.videos.len() > 1
         || story
             .videos
             .iter()
             .any(|url| !url.starts_with("https://") || !super::blog::is_image_url(url))
     {
-        return Err(ApiError::new("Enter up to 10 HTTPS video URLs.", 400));
+        return Err(ApiError::new("Choose a single story video.", 400));
     }
     let location: String = sqlx::query_scalar(&format!(
         "SELECT location FROM ({LOCATIONS}) AS locations WHERE lower(location) = lower(trim($1))"

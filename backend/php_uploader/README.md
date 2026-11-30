@@ -52,6 +52,8 @@ Alternatively set `PHP_UPLOADER_UPLOAD_URL` directly:
 PHP_UPLOADER_UPLOAD_URL=https://your-domain.com/php_uploader/upload.php
 ```
 
+Story videos use the authenticated `story-videos` namespace, which accepts MP4 and WebM up to 100 MB. On Hostinger, set PHP `upload_max_filesize` to at least `100M` and `post_max_size` to at least `105M`. The hosting request body limit must also allow the multipart upload. On the API host, apply the `/uploads/story-video` location from `backend/deploy/nginx-bp.conf` to the active HTTPS virtual host.
+
 ## API
 
 Upload:

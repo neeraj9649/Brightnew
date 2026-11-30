@@ -164,7 +164,8 @@ belongs in `src/app/src/routers/`.
 - **Files:** uploads go through `/uploads/*` to the PHP uploader on `resources.brightwingstravel.com`
   (`backend/php_uploader`, deployed by hand on Hostinger). New files are stored flat as `uploads/<uuid>.<ext>`;
   the upload response's `url` is the direct link `https://resources.brightwingstravel.com/uploads/<uuid>.<ext>`.
-  Tours/blog store that URL; older features store only the `file_id` and use `file.php?id=<id>`
+  Story videos use admin-only `POST /uploads/story-video` for one MP4 or WebM file up to 100 MB.
+  Tours, blog posts and stories store the direct URL; older features store only the `file_id` and use `file.php?id=<id>`
   (frontend: `services/storage.js` `fileUrl`), which works for old (sub-folder) and new (flat) files.
   `POST /admin/media/move-site-images` (`routers/media.rs`) copies tour/blog images onto the file server.
 

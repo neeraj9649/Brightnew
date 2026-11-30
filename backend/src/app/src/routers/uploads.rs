@@ -9,9 +9,12 @@ use base::jwt_claims::JwtClaims;
 use base::role::{ADMIN_ONLY, STAFF};
 
 const MAX_FILE_SIZE: usize = 10 * 1024 * 1024;
+const MAX_STORY_VIDEO_SIZE: usize = 100_000_000;
+const STORY_VIDEO_NAMESPACE: &str = "story-videos";
 use futures_util::TryStreamExt;
 use serde::Serialize;
 
+const STORY_VIDEO_EXTENSIONS: &[&str] = &["mp4", "webm"];
 const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif"];
 const DOCUMENT_EXTENSIONS: &[&str] = &[
     "jpg", "jpeg", "png", "webp", "gif", "pdf", "doc", "docx", "xls", "xlsx", "csv", "txt",
@@ -32,6 +35,8 @@ fn content_matches(ext: &str, bytes: &[u8]) -> bool {
         "png" => bytes.starts_with(&[0x89, b'P', b'N', b'G']),
         "gif" => bytes.starts_with(b"GIF8"),
         "webp" => bytes.len() > 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
+        "mp4" => bytes.get(4..8) == Some(b"ftyp"),
+        "webm" => bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]),
         "pdf" => bytes.starts_with(b"%PDF"),
         _ => true,
     }
@@ -80,7 +85,19 @@ async fn upload_to_namespace(
     };
     // Only the vetted extension is forwarded; the client's own file name is not.
     let filename = format!("upload.{ext}");
-    let content_type = field.content_type().map(|m| m.to_string());
+    let (max_size, size_error) = if namespace == STORY_VIDEO_NAMESPACE {
+        (
+            MAX_STORY_VIDEO_SIZE,
+            "Video exceeds the 100 MB upload limit",
+        )
+    } else {
+        (MAX_FILE_SIZE, "File exceeds the 10 MiB upload limit")
+    };
+    let content_type = match ext.as_str() {
+        "mp4" => Some("video/mp4".to_owned()),
+        "webm" => Some("video/webm".to_owned()),
+        _ => field.content_type().map(|mime| mime.to_string()),
+    };
 
     let mut bytes = web::BytesMut::new();
     while let Some(chunk) = field
@@ -88,8 +105,8 @@ async fn upload_to_namespace(
         .await
         .map_err(|err| ApiError::new(err.to_string(), 400))?
     {
-        if bytes.len().saturating_add(chunk.len()) > MAX_FILE_SIZE {
-            return Err(ApiError::new("File exceeds the 10 MiB upload limit", 413));
+        if bytes.len().saturating_add(chunk.len()) > max_size {
+            return Err(ApiError::new(size_error, 413));
         }
         bytes.extend_from_slice(&chunk);
     }
@@ -131,7 +148,10 @@ async fn upload_to_namespace(
         ApiError::new("File URL is not configured", 500)
     })?;
 
-    Ok(ApiResponse(UploadedFileDTO { file_id: uploaded.id, url }))
+    Ok(ApiResponse(UploadedFileDTO {
+        file_id: uploaded.id,
+        url,
+    }))
 }
 
 async fn upload_profile_image_handler(
@@ -186,6 +206,20 @@ async fn upload_reward_image_handler(
     upload_to_namespace(payload, claims, "reward-images", IMAGE_EXTENSIONS).await
 }
 
+async fn upload_story_video_handler(
+    payload: Multipart,
+    claims: JwtClaims,
+) -> Result<ApiResponse<UploadedFileDTO>, ApiError> {
+    require_role(&claims, ADMIN_ONLY)?;
+    upload_to_namespace(
+        payload,
+        claims,
+        STORY_VIDEO_NAMESPACE,
+        STORY_VIDEO_EXTENSIONS,
+    )
+    .await
+}
+
 fn require_role(claims: &JwtClaims, roles: &[&str]) -> Result<(), ApiError> {
     if !roles.contains(&claims.role.as_str()) {
         return Err(ApiError::new("Forbidden", 403));
@@ -220,7 +254,8 @@ pub fn uploads_routes(cfg: &mut ServiceConfig) {
                 "/support-attachment",
                 web::post().to(upload_support_attachment_handler),
             )
-            .route("/reward-image", web::post().to(upload_reward_image_handler)),
+            .route("/reward-image", web::post().to(upload_reward_image_handler))
+            .route("/story-video", web::post().to(upload_story_video_handler)),
     );
 }
 
@@ -250,6 +285,7 @@ mod tests {
                 .route("/quotation", web::post().to(upload_quotation_handler))
                 .route("/receipt", web::post().to(upload_expense_receipt_handler))
                 .route("/reward", web::post().to(upload_reward_image_handler))
+                .route("/story-video", web::post().to(upload_story_video_handler))
                 .route(
                     "/support",
                     web::post().to(upload_support_attachment_handler),
@@ -297,6 +333,7 @@ mod tests {
             ("/quotation", "customer"),
             ("/receipt", "customer"),
             ("/reward", "employee"),
+            ("/story-video", "employee"),
         ] {
             let response =
                 test::call_service(&app, send(path, multipart("file", "test"), role)).await;
@@ -307,6 +344,10 @@ mod tests {
                 test::call_service(&app, send(path, multipart("file", "%PDF-test"), role)).await;
             assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         }
+
+        let invalid_video = multipart_file("file", "clip.mp4", "video/mp4", "not a video");
+        let response = test::call_service(&app, send("/story-video", invalid_video, "admin")).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -324,6 +365,7 @@ mod tests {
                 "reward-images",
                 "profile-images",
                 "visa-documents",
+                STORY_VIDEO_NAMESPACE,
             ] {
                 let (mut stream, _) = listener.accept().unwrap();
                 stream
@@ -355,7 +397,10 @@ mod tests {
                     .contains("x-upload-token: test-upload-token"));
                 assert!(request.contains(namespace));
                 assert!(request.contains(&owner.to_string()));
-                if namespace.ends_with("images") {
+                if namespace == STORY_VIDEO_NAMESPACE {
+                    assert!(request.contains("video/mp4"));
+                    assert!(request.contains("ftypisom"));
+                } else if namespace.ends_with("images") {
                     assert!(request.contains("image/gif"));
                     assert!(request.contains("GIF89a-test"));
                 } else {
@@ -374,8 +419,16 @@ mod tests {
             ("/reward", "super_admin"),
             ("/profile", "customer"),
             ("/visa", "customer"),
+            ("/story-video", "admin"),
         ] {
-            let body = if matches!(path, "/reward" | "/profile") {
+            let body = if path == "/story-video" {
+                multipart_file(
+                    "file",
+                    "clip.mp4",
+                    "application/octet-stream",
+                    "\0\0\0\x18ftypisom",
+                )
+            } else if matches!(path, "/reward" | "/profile") {
                 multipart_file("file", "photo.GIF", "image/gif", "GIF89a-test")
             } else {
                 multipart("file", "%PDF-test")

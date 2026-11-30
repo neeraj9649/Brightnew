@@ -87,7 +87,7 @@ Admins can permanently delete a service or tour from its card in the portal. The
 
 ## Traveller stories
 
-Admins create and edit stories under **Traveller Stories** in the portal sidebar. The location dropdown includes the standalone website destinations and locations from the tour catalogue. Each story needs a title, portrait thumbnail and description. Optional videos use direct HTTPS video file URLs, one per line.
+Admins create and edit stories under **Traveller Stories** in the portal sidebar. The location dropdown includes the standalone website destinations and locations from the tour catalogue. Each story needs a title, portrait thumbnail and description. Admins may upload one optional MP4 or WebM video up to 100 MB. The portrait thumbnail serves as the poster on the public story page. Deploy the updated PHP uploader and apply the story-video upload limits in Nginx and Hostinger before enabling uploads.
 
 Saving makes the story public on the matching destination and package detail pages. **Show on homepage** is off by default and only controls the homepage carousel and its featured list. The homepage section is hidden when no stories are featured.
 
