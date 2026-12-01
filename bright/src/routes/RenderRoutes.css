@@ -1,0 +1,3 @@
+/* opacity only — translateY causes a layout "jump" after first paint */
+.route-transition-wrapper { animation: fadeIn 220ms ease-out; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

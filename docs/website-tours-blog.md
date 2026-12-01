@@ -13,7 +13,11 @@ Destination pages show each catalogue section only when the API returns publishe
 
 Both types use `/packages/{id}` for the detail page, where `id` is the tour's stable UUID. A title change does not change the URL. A draft or hidden tour does not appear on public lists or resolve by UUID.
 
+The Experiences listing has a Location dropdown beside Sort By. It lists locations from published individual experiences. Changing location keeps the current sort and returns to the first page. Choose All Locations to clear the filter.
+
 The destination pages are Dubai, Thailand and Jaipur. Select the matching location in the admin tour editor to display the published package on that destination page.
+
+Migration `0052_jaipur_experiences.sql` adds Jaipur sightseeing drafts under **Tours → Individual Packages**. Upload a card image and publish each draft to show it on the Jaipur page and Experiences listing.
 
 The editor requires a package type, card title and card image. The detail heading can have a different title and hero image. Location controls destination filters and is optional, as are duration, category and audience. The overview, highlights, gallery, hotels, travel information, activities and FAQs are optional. Empty sections and their tabs are omitted. Create a package as a draft, then publish it from the editor or the catalogue.
 

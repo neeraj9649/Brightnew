@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; }
+body { overflow: hidden; } /* <main> in MainLayout is the scroll container */
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme {
+  --color-primary-color: #0c2840;
+  --color-secondary-white: #ffffff;
+  --color-gold: #f2a634;
+  --color-gray: #4a5565;
+  --color-blue: #165dfc;
+  --color-dark-primary: #27272a;
+  --color-navy: #0b1f3a;
+  --color-ink: #1c2654; /* indigo-navy used for section headings + card titles */
+  --color-cream: #fbf5ec;
+  --color-gold-dark: #d98c1c;
+
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-script: "Great Vibes", cursive; /* "Discover" flourish on destination heroes */
+  --font-heading: "DM Serif Display", Georgia, serif; /* softer serif used in trust / why-choose */
+  --animate-wiggle: wiggle 0.6s ease-in-out;
+  --animate-sway: sway 7s ease-in-out infinite;
+
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0) scale(1); }
+    25% { transform: rotate(-12deg) scale(1.12); }
+    50% { transform: rotate(8deg) scale(1.12); }
+    75% { transform: rotate(-4deg) scale(1.05); }
+  }
+  @keyframes sway {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(2.5deg); }
+  }
+
+  --font-jakarta: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; /* tight geometric display (Next Journey CTA) */
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
+
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+.scrollBar::-webkit-scrollbar { width: 5px; height: 5px; }
+.scrollBar::-webkit-scrollbar-thumb { background-color: #456882; border-radius: 10px; }
+.scrollBar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }

@@ -1,0 +1,23 @@
+.pd-enquiry { background: var(--pd-navy, #05263c); border-radius: 14px; color: #fff; padding: 15px; display: grid; gap: 8px; }
+.pd-enquiry fieldset { display: grid; min-width: 0; gap: 8px; }
+.pd-enquiry > button:disabled { cursor: wait; opacity: 0.7; }
+.pd-enquiry h2 { font: inherit; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+.pd-enquiry h2 svg { color: #e9a320; flex-shrink: 0; }
+.pd-enquiry label { display: flex; align-items: center; gap: 8px; background: #fff; color: #122941; border-radius: 8px; padding-inline: 9px; }
+.pd-enquiry label svg { flex-shrink: 0; }
+.pd-enquiry :is(input, select) { width: 100%; min-width: 0; min-height: 37px; font-size: 14px; }
+.pd-date-optional { flex-shrink: 0; color: #526373; font-size: 11px; }
+.pd-enquiry .pd-travellers { position: relative; }
+.pd-travellers > svg { color: #8a5607; }
+.pd-travellers select { appearance: none; cursor: pointer; padding-inline-end: 24px; font-weight: 600; }
+.pd-travellers select:invalid { color: #526373; font-weight: 500; }
+.pd-travellers option { color: var(--pd-navy, #05263c); }
+.pd-travellers-chevron { position: absolute; inset-inline-end: 9px; pointer-events: none; }
+.pd-enquiry p { font-size: 13px; line-height: 1.4; }
+.pd-enquiry .pd-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 7px 16px; border-radius: 999px;
+  border: 1px solid transparent; background: var(--pd-gold, #ffc342);
+  color: #102438; font-size: 13px; font-weight: 700;
+}
+.pd-enquiry .pd-button:hover { background: #ffda78; }
