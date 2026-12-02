@@ -43,7 +43,7 @@ const REVIEWS_PER_HOUR: u32 = 5;
 /// Fields a tour card needs (Tours list, home page, related tours), for the tours row aliased `a`.
 fn card_fields(a: &str) -> String {
     format!(
-        "{a}.id, {a}.slug, {a}.title, {a}.card_image, {a}.location, {a}.discount, {a}.rating, {a}.is_featured,
+        "{a}.id, {a}.slug, {a}.title, {a}.card_image, {a}.location, {a}.city, {a}.discount, {a}.rating, {a}.is_featured,
          {a}.package_type, {a}.duration, {a}.activity_type, COALESCE({a}.presentation->>'summary', '') AS summary,
          (SELECT COUNT(*) FROM tour_reviews r WHERE r.tour_id = {a}.id AND r.status = 'approved') AS review_count"
     )
@@ -158,7 +158,7 @@ async fn get_public_handler(pool: web::Data<PgPool>, slug: web::Path<String>) ->
     let tour: Option<Value> = sqlx::query_scalar(&format!(
         "SELECT json_build_object(
              'slug', t.slug, 'title', t.title, 'headline', t.headline, 'card_image', t.card_image,
-             'location', t.location, 'discount', t.discount,
+             'location', t.location, 'city', t.city, 'discount', t.discount,
              'rating', t.rating, 'overview', t.overview, 'slider_images', t.slider_images,
              'thumb_images', t.thumb_images, 'highlights', t.highlights, 'included', t.included,
              'excluded', t.excluded, 'faqs', t.faqs, 'map_embed_url', t.map_embed_url,
@@ -187,7 +187,7 @@ async fn get_catalog_tour_handler(pool: web::Data<PgPool>, id: web::Path<Uuid>) 
     let tour: Option<Value> = sqlx::query_scalar(
         "SELECT json_build_object(
             'id', id, 'package_type', package_type, 'title', title, 'headline', headline,
-            'card_image', card_image, 'location', location, 'duration', duration, 'activity_type', activity_type,
+            'card_image', card_image, 'location', location, 'city', city, 'duration', duration, 'activity_type', activity_type,
             'overview', overview, 'slider_images', slider_images, 'highlights', highlights, 'faqs', faqs,
             'presentation', presentation)
          FROM tours WHERE id = $1 AND package_type IS NOT NULL AND is_published",
@@ -536,6 +536,7 @@ pub struct TourDTO {
     pub card_image: String,
     #[serde(default)]
     pub location: String,
+    pub city: Option<String>,
     #[serde(default)]
     pub discount: Option<i32>,
     #[serde(default = "five")]
@@ -600,8 +601,23 @@ fn validate_tour(mut t: TourDTO) -> Result<TourDTO, ApiError> {
         return Err(ApiError::new("Upload a card image", 400));
     }
     t.location = short_text(t.location, 120, "Location")?;
-    if t.location.eq_ignore_ascii_case("jaipur") {
-        t.location = destination_location(&t.location).to_owned();
+    if let Some(city) = ["Jaipur", "Jaisalmer", "Jodhpur", "Udaipur"]
+        .into_iter()
+        .find(|city| t.location.eq_ignore_ascii_case(city))
+    {
+        t.location = "Rajasthan".into();
+        if t.city.as_deref().map(str::trim).unwrap_or("").is_empty() {
+            t.city = Some(city.to_owned());
+        }
+    } else if t.location.eq_ignore_ascii_case("rajasthan") {
+        t.location = "Rajasthan".into();
+    }
+    if let Some(city) = t.city.take() {
+        let city = short_text(city, 120, "City")?;
+        if !city.is_empty() && t.location != "Rajasthan" {
+            return Err(ApiError::new("Choose Rajasthan to set a city", 400));
+        }
+        t.city = Some(city);
     }
     t.duration = short_text(t.duration, 120, "Duration")?;
     t.activity_type = short_text(t.activity_type, 120, "Category")?;
@@ -648,7 +664,7 @@ fn validate_tour(mut t: TourDTO) -> Result<TourDTO, ApiError> {
     Ok(t)
 }
 
-const ADMIN_TOUR_FIELDS: &str = "t.id, t.slug, t.title, t.headline, t.card_image, t.location,
+const ADMIN_TOUR_FIELDS: &str = "t.id, t.slug, t.title, t.headline, t.card_image, t.location, t.city,
      t.package_type, t.duration, t.activity_type, t.presentation,
      t.discount, t.rating, t.overview, t.slider_images, t.thumb_images,
      t.highlights, t.included, t.excluded, t.faqs, t.map_embed_url, t.is_featured, t.is_published,
@@ -721,6 +737,7 @@ macro_rules! bind_tour {
             .bind(&$t.duration)
             .bind(&$t.activity_type)
             .bind(sqlx::types::Json(&$t.presentation))
+            .bind($t.city.as_deref())
     };
 }
 
@@ -735,8 +752,8 @@ async fn create_tour_handler(pool: web::Data<PgPool>, body: web::Json<TourDTO>) 
             sqlx::query_scalar(
                 "INSERT INTO tours (slug, title, headline, card_image, location, discount, rating, overview, slider_images,
                      thumb_images, highlights, included, excluded, faqs, map_embed_url, is_featured, is_published, sort_order,
-                     package_type, duration, activity_type, presentation)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+                     package_type, duration, activity_type, presentation, city)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, COALESCE($23, ''))
                  ON CONFLICT (slug) DO NOTHING RETURNING id",
             )
             .bind(slug),
@@ -762,13 +779,14 @@ async fn update_tour_handler(
     // The slug stays the same on edit so links people already shared keep working.
     let updated = bind_tour!(
         sqlx::query(
-            "UPDATE tours SET title = $2, headline = $3, card_image = $4, location = $5, discount = $6, rating = $7,
+            "UPDATE tours SET title = $2, headline = $3, card_image = $4, location = $5::text, discount = $6, rating = $7,
                  overview = $8, slider_images = $9, thumb_images = $10, highlights = $11, included = $12, excluded = $13,
                  faqs = $14, map_embed_url = $15, is_featured = $16, is_published = $17, sort_order = $18,
                  package_type = COALESCE($19, package_type),
                  duration = CASE WHEN $19 IS NULL THEN duration ELSE $20 END,
                  activity_type = CASE WHEN $19 IS NULL THEN activity_type ELSE $21 END,
                  presentation = CASE WHEN $19 IS NULL THEN presentation ELSE $22 END,
+                 city = CASE WHEN $5 = 'Rajasthan' THEN COALESCE($23, city) ELSE '' END,
                  updated_at = NOW()
              WHERE id = $1",
         )
@@ -931,6 +949,26 @@ mod tests {
         assert_eq!(t.title, "Burj Khalifa");
         assert_eq!(t.location, "Dubai");
         assert_eq!((t.rating, t.is_published), (5, true));
+    }
+
+    #[test]
+    fn rajasthan_destination_keeps_city_separate() {
+        let mut t = tour();
+        t.location = " rajasthan ".into();
+        t.city = Some(" Jaisalmer ".into());
+        let saved = validate_tour(t).unwrap();
+        assert_eq!(saved.location, "Rajasthan");
+        assert_eq!(saved.city.as_deref(), Some("Jaisalmer"));
+
+        let mut legacy = tour();
+        legacy.location = "Jaipur".into();
+        let saved = validate_tour(legacy).unwrap();
+        assert_eq!(saved.location, "Rajasthan");
+        assert_eq!(saved.city.as_deref(), Some("Jaipur"));
+
+        let mut other = tour();
+        other.city = Some("Jodhpur".into());
+        assert!(validate_tour(other).is_err());
     }
 
     #[test]
