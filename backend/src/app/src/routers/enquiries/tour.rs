@@ -56,14 +56,18 @@ enum Target {
         email: String,
         date: Option<NaiveDate>,
         travellers: String,
-        whatsapp_opt_in: bool,
+        // Preserve the serialized field for OTP hashes created by older clients.
+        #[serde(default, rename = "whatsapp_opt_in")]
+        _legacy_whatsapp_opt_in: bool,
     },
     Service {
         service_slug: String,
         email: String,
         date: Option<NaiveDate>,
         travellers: String,
-        whatsapp_opt_in: bool,
+        // Preserve the serialized field for OTP hashes created by older clients.
+        #[serde(default, rename = "whatsapp_opt_in")]
+        _legacy_whatsapp_opt_in: bool,
     },
 }
 
@@ -78,6 +82,8 @@ struct Draft {
 struct Verification {
     draft: Draft,
     code: String,
+    #[serde(default)]
+    whatsapp_opt_in: bool,
 }
 
 struct Trip {
@@ -141,28 +147,25 @@ impl Draft {
         Ok(self)
     }
 
-    fn trip_preferences(&self) -> (&str, String, &'static str, Option<&str>) {
+    fn trip_preferences(&self) -> (&str, String, &'static str) {
         match &self.target {
-            Target::Destination { .. } => ("", "Not specified".into(), "Not specified", None),
+            Target::Destination { .. } => ("", "Not specified".into(), "Not specified"),
             Target::Tour {
                 email,
                 date,
                 travellers,
-                whatsapp_opt_in,
                 ..
             }
             | Target::Service {
                 email,
                 date,
                 travellers,
-                whatsapp_opt_in,
                 ..
             } => (
                 email,
                 date.map(|date| date.format("%d %b %Y").to_string())
                     .unwrap_or_else(|| "Not specified".into()),
                 traveller_group(travellers).expect("validated tour draft"),
-                whatsapp_opt_in.then_some(self.phone.as_str()),
             ),
         }
     }
@@ -329,7 +332,7 @@ async fn verify_code(
     challenge_id: web::Path<Uuid>,
     body: web::Json<Verification>,
 ) -> Result<ApiResponse<Value>, ApiError> {
-    let Verification { draft, code } = body.into_inner();
+    let Verification { draft, code, whatsapp_opt_in } = body.into_inner();
     let draft = draft.validate()?;
     let invalid = || {
         ApiError::new(
@@ -411,7 +414,7 @@ async fn verify_code(
     }
 
     let trip = resolve_trip(&mut tx, &draft.target).await?;
-    let (email, date, travellers, greeting_to) = draft.trip_preferences();
+    let (email, date, travellers) = draft.trip_preferences();
     let (source, subject) = match &draft.target {
         Target::Tour { .. } => ("tour", "Tour enquiry"),
         Target::Destination { .. } => ("destination", "Destination enquiry"),
@@ -439,7 +442,7 @@ async fn verify_code(
     .bind(ip.chars().take(64).collect::<String>())
     .bind(subject)
     .bind(trip.tour_id)
-    .bind(greeting_to)
+    .bind(whatsapp_opt_in.then_some(draft.phone.as_str()))
     .bind(&trip.url)
     .bind(Json(notification))
     .fetch_one(&mut *tx)
@@ -621,6 +624,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn verification_consent_is_optional_and_separate_from_the_draft() {
+        let draft = json!({
+            "name": "Asha", "phone": "+919876543210",
+            "target": { "kind": "service", "service_slug": "flights", "email": "asha@example.com",
+                "date": null, "travellers": "2", "whatsapp_opt_in": true }
+        });
+        let legacy: Verification = serde_json::from_value(json!({
+            "draft": draft, "code": "123456"
+        }))
+        .unwrap();
+        assert!(!legacy.whatsapp_opt_in);
+        let accepted: Verification = serde_json::from_value(json!({
+            "draft": draft, "code": "123456", "whatsapp_opt_in": true
+        }))
+        .unwrap();
+        assert!(accepted.whatsapp_opt_in);
+        assert_eq!(serde_json::to_value(legacy.draft).unwrap(), draft);
+        assert_eq!(serde_json::to_value(accepted.draft).unwrap(), draft);
+    }
+
+    #[test]
     fn service_enquiry_preserves_the_selected_slug_and_trip_preferences() {
         let draft: Draft = serde_json::from_value(json!({
             "name": "Asha", "phone": "9876543210",
@@ -634,8 +658,7 @@ mod tests {
             (
                 "asha@example.com",
                 "Not specified".into(),
-                "2 travellers",
-                Some("+919876543210")
+                "2 travellers"
             )
         );
         assert!(
@@ -660,7 +683,7 @@ mod tests {
             let draft = draft.validate().unwrap();
             assert_eq!(draft.name, "Asha");
             assert_eq!(draft.phone, "+919876543210");
-            assert_eq!(draft.trip_preferences().3, None);
+            assert_eq!(draft.trip_preferences().0, "");
             let Target::Destination { destination } = draft.target else {
                 panic!("expected a destination");
             };
@@ -690,8 +713,7 @@ mod tests {
             (
                 "asha@example.com",
                 "Not specified".into(),
-                "3–5 travellers",
-                Some("+447700900123")
+                "3–5 travellers"
             )
         );
         assert!(matches!(draft.target, Target::Tour { tour_id, .. } if tour_id == id));
