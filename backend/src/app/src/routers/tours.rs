@@ -94,10 +94,20 @@ impl PageQuery {
 // Public
 // ---------------------------------------------------------------------------
 
+// Keep filters and saves from older portal and website clients compatible.
+pub(super) fn destination_location(location: &str) -> &str {
+    let location = location.trim();
+    if location.eq_ignore_ascii_case("jaipur") {
+        "Rajasthan"
+    } else {
+        location
+    }
+}
+
 async fn list_public_handler(pool: web::Data<PgPool>, query: web::Query<PageQuery>) -> Result<ApiResponse<Value>, ApiError> {
     let (limit, offset) = query.page();
     let featured_only = query.featured.unwrap_or(false);
-    let location = query.location.as_deref().map(str::trim).filter(|l| !l.is_empty());
+    let location = query.location.as_deref().map(destination_location).filter(|l| !l.is_empty());
     let kind = query.package_type.map(PackageType::as_str);
     let items: Value = sqlx::query_scalar(&format!(
         "SELECT COALESCE(json_agg(x ORDER BY x.sort_order, x.created_at, x.id), '[]'::json) FROM (
@@ -590,6 +600,9 @@ fn validate_tour(mut t: TourDTO) -> Result<TourDTO, ApiError> {
         return Err(ApiError::new("Upload a card image", 400));
     }
     t.location = short_text(t.location, 120, "Location")?;
+    if t.location.eq_ignore_ascii_case("jaipur") {
+        t.location = destination_location(&t.location).to_owned();
+    }
     t.duration = short_text(t.duration, 120, "Duration")?;
     t.activity_type = short_text(t.activity_type, 120, "Category")?;
     validate_presentation(&mut t.presentation)?;
@@ -653,26 +666,34 @@ async fn admin_tour_json(pool: &PgPool, id: Uuid) -> Result<Value, ApiError> {
 
 async fn list_admin_handler(pool: web::Data<PgPool>, query: web::Query<PageQuery>) -> Result<ApiResponse<Value>, ApiError> {
     let (limit, offset) = query.page();
-    let items: Value = sqlx::query_scalar(&format!(
-        "SELECT COALESCE(json_agg(x ORDER BY x.sort_order, x.created_at), '[]'::json) FROM (
-             SELECT {ADMIN_TOUR_FIELDS} FROM tours t WHERE NOT $3 OR t.package_type IS NOT NULL
-             ORDER BY t.sort_order, t.created_at, t.id LIMIT $1 OFFSET $2
-         ) x"
+    let location = query.location.as_deref().map(destination_location).filter(|l| !l.is_empty());
+    let location_match = "($2::text IS NULL OR lower(trim(t.location)) = lower($2))";
+    let data: Value = sqlx::query_scalar(&format!(
+        "WITH catalogue AS (
+             SELECT * FROM tours WHERE NOT $1 OR package_type IS NOT NULL
+         ), page AS (
+             SELECT {ADMIN_TOUR_FIELDS} FROM catalogue t WHERE {location_match}
+             ORDER BY t.sort_order, t.created_at, t.id LIMIT $3 OFFSET $4
+         ), locations AS (
+             SELECT MIN(trim(location)) AS name FROM catalogue
+             WHERE trim(location) <> '' GROUP BY lower(trim(location))
+         )
+         SELECT json_build_object(
+             'items', (SELECT COALESCE(json_agg(page ORDER BY sort_order, created_at, id), '[]'::json) FROM page),
+             'total', (SELECT COUNT(*) FROM catalogue t WHERE {location_match}),
+             'locations', (SELECT COALESCE(json_agg(name ORDER BY name), '[]'::json) FROM locations),
+             'pending_reviews', (SELECT COUNT(*) FROM tour_reviews WHERE status = 'pending'),
+             'limit', $3::bigint, 'offset', $4::bigint
+         )"
     ))
+    .bind(query.catalog)
+    .bind(location)
     .bind(limit)
     .bind(offset)
-    .bind(query.catalog)
     .fetch_one(pool.get_ref())
     .await
     .map_err(internal)?;
-    let (total, pending): (i64, i64) = sqlx::query_as(
-        "SELECT (SELECT COUNT(*) FROM tours WHERE NOT $1 OR package_type IS NOT NULL), (SELECT COUNT(*) FROM tour_reviews WHERE status = 'pending')",
-    )
-    .bind(query.catalog)
-    .fetch_one(pool.get_ref())
-    .await
-    .map_err(internal)?;
-    Ok(ApiResponse(json!({ "items": items, "total": total, "limit": limit, "offset": offset, "pending_reviews": pending })))
+    Ok(ApiResponse(data))
 }
 
 /// Binds editable columns in the order shared by the INSERT and UPDATE.

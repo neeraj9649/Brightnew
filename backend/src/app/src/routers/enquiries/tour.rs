@@ -30,6 +30,8 @@ const HOUR: Duration = Duration::from_secs(3600);
 enum Destination {
     Dubai,
     Thailand,
+    Rajasthan,
+    // Keep the legacy slug serializable so in-flight OTP draft hashes still match.
     Jaipur,
 }
 
@@ -38,7 +40,7 @@ impl Destination {
         match self {
             Self::Dubai => "Dubai",
             Self::Thailand => "Thailand",
-            Self::Jaipur => "Jaipur",
+            Self::Rajasthan | Self::Jaipur => "Rajasthan",
         }
     }
 }
@@ -646,7 +648,8 @@ mod tests {
         for (slug, title) in [
             ("dubai", "Dubai"),
             ("thailand", "Thailand"),
-            ("jaipur", "Jaipur"),
+            ("rajasthan", "Rajasthan"),
+            ("jaipur", "Rajasthan"),
         ] {
             let draft: Draft = serde_json::from_value(json!({
                 "name": " Asha ",

@@ -41,7 +41,7 @@ struct Story {
 
 // Include the standalone destination pages even when they have no published tours.
 const LOCATIONS: &str = "SELECT DISTINCT ON (lower(location)) location FROM (
-    SELECT location, 0 AS priority FROM (VALUES ('Dubai'), ('Thailand'), ('Jaipur')) AS destinations(location)
+    SELECT location, 0 AS priority FROM (VALUES ('Dubai'), ('Thailand'), ('Rajasthan')) AS destinations(location)
     UNION ALL
     SELECT trim(location), 1 FROM tours WHERE trim(location) <> ''
     UNION ALL
@@ -76,7 +76,7 @@ async fn public_list(
          ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4",
     )
     .bind(query.home)
-    .bind(&query.location)
+    .bind(query.location.as_deref().map(super::tours::destination_location))
     .bind(query.limit.unwrap_or(24).clamp(1, 50))
     .bind(query.offset.unwrap_or(0).max(0))
     .fetch_all(pool.get_ref())
@@ -144,7 +144,7 @@ async fn save(
     let location: String = sqlx::query_scalar(&format!(
         "SELECT location FROM ({LOCATIONS}) AS locations WHERE lower(location) = lower(trim($1))"
     ))
-    .bind(&story.location)
+    .bind(super::tours::destination_location(&story.location))
     .fetch_optional(pool)
     .await?
     .ok_or_else(|| ApiError::new("Choose a location from the list.", 400))?;
