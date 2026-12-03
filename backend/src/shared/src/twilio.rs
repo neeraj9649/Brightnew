@@ -8,6 +8,8 @@ const CONTENT_BASE: &str = "https://content.twilio.com/v1/Content";
 /// Bright Wings' WhatsApp sender (connected in WhatsApp Manager and Twilio).
 const DEFAULT_WHATSAPP_FROM: &str = "+919252153290";
 const TOUR_ENQUIRY_CONTENT_SID: &str = "HX3a61dfb446ff277339f7524eda4c26be";
+const TRIP_PLAN_CONTENT_SID: &str = "HX224352e492e34dbc1d8899443dbbb992";
+const OFFICE_WHATSAPP_TO: &str = "+917732957732";
 const TOUR_GREETING_CONTENT_SID: &str = "HXa35576af9f780a4216a7dd8b1c351c47";
 
 struct Credentials {
@@ -142,7 +144,14 @@ pub async fn send_tour_enquiry_whatsapp(fields: [&str; 6]) -> Result<String, Str
     let content_sid = env_optional("WHATSAPP_TOUR_ENQUIRY_CONTENT_SID")
         .unwrap_or_else(|| TOUR_ENQUIRY_CONTENT_SID.into());
     require_whatsapp_approval(&content_sid).await?;
-    send_whatsapp_content("+917732957732", &content_sid, &fields).await
+    send_whatsapp_content(OFFICE_WHATSAPP_TO, &content_sid, &fields).await
+}
+
+pub async fn send_trip_plan_whatsapp(fields: [&str; 13]) -> Result<String, String> {
+    let content_sid = env_optional("WHATSAPP_TRIP_PLAN_CONTENT_SID")
+        .unwrap_or_else(|| TRIP_PLAN_CONTENT_SID.into());
+    require_whatsapp_approval(&content_sid).await?;
+    send_whatsapp_content(OFFICE_WHATSAPP_TO, &content_sid, &fields).await
 }
 
 pub async fn approved_tour_greeting_template() -> Result<String, String> {

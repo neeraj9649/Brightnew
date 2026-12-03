@@ -73,6 +73,7 @@ pub(super) async fn verified_response(
 fn target_urls(target: &str) -> Result<[String; 2], ApiError> {
     let (kind, value) = target.split_once(':').unwrap_or_default();
     let path = match kind {
+        "trip-plan" if value == "website" => "/enquiry".into(),
         "destination" if matches!(value, "dubai" | "thailand" | "rajasthan") => format!("/{value}"),
         "tour" if Uuid::parse_str(value).is_ok() => format!("/packages/{value}"),
         "service" if !value.is_empty() && value.len() <= 80
@@ -106,7 +107,8 @@ pub(super) async fn restore(
                         AND d.tour_notification IS NOT NULL AND d.email <> ''
                         ORDER BY d.created_at DESC, d.id DESC LIMIT 1),
                     'travellers', (SELECT d.tour_notification->>'travellers' FROM enquiries d
-                        WHERE d.phone = s.phone AND d.tour_notification IS NOT NULL AND d.email <> ''
+                        WHERE d.phone = s.phone AND d.tour_notification IS NOT NULL
+                            AND d.tour_notification->>'travellers' <> 'Not specified'
                         ORDER BY d.created_at DESC, d.id DESC LIMIT 1))
                     FROM enquiries e WHERE e.phone = s.phone AND e.tour_notification IS NOT NULL
                     ORDER BY e.created_at DESC, e.id DESC LIMIT 1),

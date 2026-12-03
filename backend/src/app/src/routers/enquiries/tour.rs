@@ -53,6 +53,11 @@ enum Target {
     Destination {
         destination: Destination,
     },
+    TripPlan {
+        destination: Destination,
+        email: String,
+        message: String,
+    },
     Tour {
         tour_id: Uuid,
         email: String,
@@ -130,6 +135,19 @@ impl Draft {
         }
         self.phone = shared::twilio::to_e164(&phone);
 
+        if let Target::TripPlan { email, message, .. } = &mut self.target {
+            *email = email.trim().to_lowercase();
+            if email.len() > 200 || email.chars().any(char::is_control)
+                || (!email.is_empty() && !super::plausible_email(email))
+            {
+                return Err(ApiError::new("Please enter a valid email address", 400));
+            }
+            *message = message.trim().to_owned();
+            if message.is_empty() || message.chars().count() > 5000 {
+                return Err(ApiError::new("Enter trip details of up to 5,000 characters", 400));
+            }
+        }
+
         if let Target::Tour {
             email, travellers, ..
         }
@@ -151,6 +169,7 @@ impl Draft {
 
     fn trip_preferences(&self) -> (&str, String, &'static str) {
         match &self.target {
+            Target::TripPlan { email, .. } => (email, "Not specified".into(), "Not specified"),
             Target::Destination { .. } => ("", "Not specified".into(), "Not specified"),
             Target::Tour {
                 email,
@@ -184,6 +203,12 @@ async fn resolve_trip(conn: &mut PgConnection, target: &Target) -> Result<Trip, 
                 details: format!("Destination: {title}"),
             })
         }
+        Target::TripPlan { destination, message, .. } => Ok(Trip {
+            label: destination.title().into(),
+            url: format!("{SITE}/enquiry"),
+            tour_id: None,
+            details: message.clone(),
+        }),
         Target::Service { service_slug, .. } => {
             let title: Option<String> = sqlx::query_scalar(
                 "SELECT content->>'title' FROM website_services WHERE slug = $1 AND is_published",
@@ -336,6 +361,7 @@ async fn verify_code(
 ) -> Result<HttpResponse, ApiError> {
     let Verification { draft, code, whatsapp_opt_in } = body.into_inner();
     let draft = draft.validate()?;
+    let whatsapp_opt_in = whatsapp_opt_in && !matches!(&draft.target, Target::TripPlan { .. });
     let invalid = || {
         ApiError::new(
             "That code is incorrect or has expired. You can request a new code.",
@@ -427,14 +453,19 @@ async fn verify_code(
     let trip = resolve_trip(&mut tx, &draft.target).await?;
     let (email, date, travellers) = draft.trip_preferences();
     let (source, subject) = match &draft.target {
+        Target::TripPlan { .. } => ("trip-plan", "Trip enquiry"),
         Target::Tour { .. } => ("tour", "Tour enquiry"),
         Target::Destination { .. } => ("destination", "Destination enquiry"),
         Target::Service { .. } => ("website-service", "Service enquiry"),
     };
-    let message = format!(
-        "{}\nPage: {}\nPreferred travel date: {date}\nTravellers: {travellers}",
-        trip.details, trip.url,
-    );
+    let message = if source == "trip-plan" {
+        trip.details
+    } else {
+        format!(
+            "{}\nPage: {}\nPreferred travel date: {date}\nTravellers: {travellers}",
+            trip.details, trip.url,
+        )
+    };
     let notification = Notice {
         label: trip.label,
         date,
@@ -509,6 +540,7 @@ struct NotificationJob {
     phone: String,
     message: String,
     subject: String,
+    source: String,
     page_url: String,
     created_at: DateTime<Utc>,
     email_sent: bool,
@@ -546,13 +578,44 @@ async fn claim_jobs(pool: &PgPool) -> Result<Vec<NotificationJob>, sqlx::Error> 
          UPDATE enquiries e
          SET tour_notification_due_at = clock_timestamp() + INTERVAL '5 minutes'
          FROM ready WHERE e.id = ready.id
-         RETURNING e.id, e.name, e.email, e.phone, e.message, e.subject, e.page_url, e.created_at,
+         RETURNING e.id, e.name, e.email, e.phone, e.message, e.subject, e.source, e.page_url, e.created_at,
                    e.email_sent, e.whatsapp_message_sid, e.tour_notification, e.tour_notification_attempts,
                    e.tour_notification_due_at",
     )
     .bind(NOTIFICATION_ATTEMPTS)
     .fetch_all(pool)
     .await
+}
+
+fn trip_plan_template_fields<'a>(
+    label: &'a str,
+    message: &'a str,
+    name: &'a str,
+    phone: &'a str,
+    email: &'a str,
+) -> [&'a str; 13] {
+    // Notes are last and can span lines, including lines that resemble a field label.
+    let (details, notes) = message.split_once("\nAdditional requirements: ").unwrap_or((message, ""));
+    let field = |prefix: &str| {
+        details.lines().find_map(|line| line.strip_prefix(prefix))
+            .map(str::trim).filter(|value| !value.is_empty()).unwrap_or("Not provided")
+    };
+    let children = field("Travelling with children: ");
+    [
+        label,
+        field("Traveller type: "),
+        field("Trip duration: "),
+        field("Preferred travel date: "),
+        field("Number of travellers: "),
+        children,
+        if children == "No" { "Not applicable" } else { field("Children’s ages (years): ") },
+        field("Budget preference: "),
+        field("Approximate trip budget: "),
+        name,
+        phone,
+        email,
+        if notes.trim().is_empty() { "Not provided" } else { notes.trim() },
+    ]
 }
 
 async fn deliver(pool: &PgPool, job: NotificationJob) {
@@ -591,15 +654,15 @@ async fn deliver(pool: &PgPool, job: NotificationJob) {
         if job.whatsapp_message_sid.is_some() {
             return Ok::<(), String>(());
         }
-        let sid = shared::twilio::send_tour_enquiry_whatsapp([
-            &whatsapp_label,
-            &job.name,
-            email_label,
-            &job.phone,
-            &date,
-            &travellers,
-        ])
-        .await?;
+        let sid = if job.source == "trip-plan" {
+            shared::twilio::send_trip_plan_whatsapp(trip_plan_template_fields(
+                &label, &job.message, &job.name, &job.phone, email_label,
+            )).await?
+        } else {
+            shared::twilio::send_tour_enquiry_whatsapp([
+                &whatsapp_label, &job.name, email_label, &job.phone, &date, &travellers,
+            ]).await?
+        };
         let stored = sqlx::query(
             "UPDATE enquiries SET whatsapp_message_sid = $2,
                 whatsapp_greeting_check_at = CASE
@@ -663,6 +726,22 @@ pub(super) fn configure(cfg: &mut web::ServiceConfig) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trip_plan_whatsapp_fields_follow_the_approved_template_order() {
+        let message = "Preferred destination: Dubai\nTraveller type: Family\nTrip duration: 5–7 days\nPreferred travel date: 2027-02-15\nNumber of travellers: 4\nTravelling with children: Yes\nChildren’s ages (years): 4, 9\nBudget preference: Comfortable\nApproximate trip budget: INR 150,000 total\nAdditional requirements: Morning departure.\nPlease call after 5.";
+        assert_eq!(
+            trip_plan_template_fields("Dubai", message, "Asha", "+919876543210", "asha@example.com"),
+            ["Dubai", "Family", "5–7 days", "2027-02-15", "4", "Yes", "4, 9", "Comfortable",
+                "INR 150,000 total", "Asha", "+919876543210", "asha@example.com", "Morning departure.\nPlease call after 5."]
+        );
+
+        let message = "Travelling with children: No\nAdditional requirements: Please call.\nApproximate trip budget: Not discussed";
+        let fields = trip_plan_template_fields("Thailand", message, "Asha", "+919876543210", "Not provided");
+        assert_eq!(fields[6], "Not applicable");
+        assert_eq!(fields[8], "Not provided");
+        assert_eq!(fields[12], "Please call.\nApproximate trip budget: Not discussed");
+    }
 
     #[test]
     fn verification_consent_is_optional_and_separate_from_the_draft() {
