@@ -78,6 +78,17 @@ enum Target {
     },
 }
 
+impl Target {
+    fn session_key(&self) -> String {
+        match self {
+            Self::Destination { destination } => format!("destination:{}", destination.title().to_ascii_lowercase()),
+            Self::Tour { tour_id, .. } => format!("tour:{tour_id}"),
+            Self::Service { service_slug, .. } => format!("service:{service_slug}"),
+            Self::TripPlan { .. } => "trip-plan:website".into(),
+        }
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 struct Draft {
     name: String,
@@ -450,7 +461,52 @@ async fn verify_code(
         return Ok(response);
     }
 
-    let trip = resolve_trip(&mut tx, &draft.target).await?;
+    let id = save_enquiry(&mut tx, &draft, &ip, whatsapp_opt_in).await?;
+    link_enquiry(&mut tx, *challenge_id, id, &submitted_hash).await?;
+    let response = session::verified_response(&req, &mut tx, &draft.phone, id).await?;
+    tx.commit().await?;
+    Ok(response)
+}
+
+#[derive(Deserialize)]
+struct SessionSubmission {
+    draft: Draft,
+    #[serde(default)]
+    whatsapp_opt_in: bool,
+}
+
+async fn submit_with_session(
+    pool: web::Data<PgPool>,
+    req: HttpRequest,
+    body: web::Json<SessionSubmission>,
+) -> Result<HttpResponse, ApiError> {
+    let SessionSubmission { draft, whatsapp_opt_in } = body.into_inner();
+    let draft = draft.validate()?;
+    let ip = req.connection_info().realip_remote_addr().unwrap_or("unknown").to_owned();
+    LIMITER.hit(&format!("website-enquiry-session:{ip}"), 30, HOUR)?;
+    let phone_key = digest(b"tour-enquiry-phone", &[draft.phone.as_bytes()]);
+    let mut tx = pool.begin().await?;
+    lock_phone(&mut tx, &phone_key).await?;
+    let existing = session::submission_receipt(&req, &mut tx, &draft.phone, &draft.target.session_key()).await?;
+    let id = if let Some(id) = existing {
+        id
+    } else {
+        LIMITER.hit(&format!("website-enquiry-session-phone:{phone_key}"), 12, HOUR)?;
+        let whatsapp_opt_in = whatsapp_opt_in && !matches!(&draft.target, Target::TripPlan { .. });
+        save_enquiry(&mut tx, &draft, &ip, whatsapp_opt_in).await?
+    };
+    let response = session::verified_response(&req, &mut tx, &draft.phone, id).await?;
+    tx.commit().await?;
+    Ok(response)
+}
+
+async fn save_enquiry(
+    conn: &mut PgConnection,
+    draft: &Draft,
+    ip: &str,
+    whatsapp_opt_in: bool,
+) -> Result<Uuid, ApiError> {
+    let trip = resolve_trip(conn, &draft.target).await?;
     let (email, date, travellers) = draft.trip_preferences();
     let (source, subject) = match &draft.target {
         Target::TripPlan { .. } => ("trip-plan", "Trip enquiry"),
@@ -488,12 +544,9 @@ async fn verify_code(
     .bind(whatsapp_opt_in.then_some(draft.phone.as_str()))
     .bind(&trip.url)
     .bind(Json(notification))
-    .fetch_one(&mut *tx)
+    .fetch_one(conn)
     .await?;
-    link_enquiry(&mut tx, *challenge_id, id, &submitted_hash).await?;
-    let response = session::verified_response(&req, &mut tx, &draft.phone, id).await?;
-    tx.commit().await?;
-    Ok(response)
+    Ok(id)
 }
 
 // A verified retry can record a new opt-in without creating another office notification.
@@ -716,6 +769,7 @@ async fn deliver(pool: &PgPool, job: NotificationJob) {
 pub(super) fn configure(cfg: &mut web::ServiceConfig) {
     cfg.route("/public/tour-enquiries/session", web::get().to(session::restore))
         .route("/public/tour-enquiries/session/dismiss", web::post().to(session::dismiss))
+        .route("/public/tour-enquiries/session/submit", web::post().to(submit_with_session))
         .route("/public/tour-enquiries/otp", web::post().to(request_code))
         .route(
             "/public/tour-enquiries/otp/{challenge_id}/verify",

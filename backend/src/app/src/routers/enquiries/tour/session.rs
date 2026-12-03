@@ -87,6 +87,34 @@ fn target_urls(target: &str) -> Result<[String; 2], ApiError> {
     Ok([format!("{SITE}{path}"), format!("{SITE}{alias}")])
 }
 
+pub(super) async fn submission_receipt(
+    req: &HttpRequest,
+    conn: &mut PgConnection,
+    phone: &str,
+    target: &str,
+) -> Result<Option<Uuid>, ApiError> {
+    let token = cookie_token(req)
+        .ok_or_else(|| ApiError::new("Verify this phone number to continue.", 401))?;
+    let [url, alias] = target_urls(target)?;
+    let row: Option<(Option<Uuid>,)> = sqlx::query_as(
+        "SELECT (SELECT CASE WHEN s.dismissed->>$5::text = e.id::text THEN NULL ELSE e.id END
+             FROM enquiries e WHERE e.phone = s.phone AND e.tour_notification IS NOT NULL
+               AND e.page_url IN ($3, $4)
+             ORDER BY e.created_at DESC, e.id DESC LIMIT 1)
+         FROM website_enquiry_sessions s
+         WHERE s.token_hash = $1 AND s.phone = $2 AND s.expires_at > NOW()",
+    )
+    .bind(token_hash(token))
+    .bind(phone)
+    .bind(url)
+    .bind(alias)
+    .bind(target)
+    .fetch_optional(conn)
+    .await?;
+    row.map(|(id,)| id)
+        .ok_or_else(|| ApiError::new("Verify this phone number to continue.", 401))
+}
+
 #[derive(Deserialize)]
 pub(super) struct SessionQuery {
     target: String,
@@ -112,8 +140,8 @@ pub(super) async fn restore(
                         ORDER BY d.created_at DESC, d.id DESC LIMIT 1))
                     FROM enquiries e WHERE e.phone = s.phone AND e.tour_notification IS NOT NULL
                     ORDER BY e.created_at DESC, e.id DESC LIMIT 1),
-                'receipt', (SELECT CASE WHEN s.dismissed->>$4 = e.id::text THEN NULL
-                    ELSE jsonb_build_object('id', e.id, 'name', e.name) END
+                'receipt', (SELECT CASE WHEN s.dismissed->>$4::text = e.id::text THEN NULL
+                    ELSE jsonb_build_object('id', e.id, 'name', e.name, 'target', $4::text) END
                     FROM enquiries e WHERE e.phone = s.phone AND e.tour_notification IS NOT NULL
                         AND e.page_url IN ($2, $3)
                     ORDER BY e.created_at DESC, e.id DESC LIMIT 1))
@@ -129,7 +157,8 @@ pub(super) async fn restore(
         None
     };
     Ok(HttpResponse::Ok()
-        .insert_header(("Cache-Control", "no-store"))
+        .insert_header(("Cache-Control", "private, no-store"))
+        .insert_header(("Vary", "Cookie"))
         .json(json!({"data": state, "msg": "", "success": true, "statusCode": 200})))
 }
 
@@ -150,8 +179,9 @@ pub(super) async fn dismiss(
             "UPDATE website_enquiry_sessions s SET dismissed = jsonb_set(
                 s.dismissed, ARRAY[$2::text], to_jsonb($3::uuid), true)
              WHERE s.token_hash = $1 AND s.expires_at > NOW()
-               AND EXISTS (SELECT 1 FROM enquiries e WHERE e.id = $3 AND e.phone = s.phone
-                   AND e.tour_notification IS NOT NULL AND e.page_url IN ($4, $5))",
+               AND $3 = (SELECT e.id FROM enquiries e WHERE e.phone = s.phone
+                   AND e.tour_notification IS NOT NULL AND e.page_url IN ($4, $5)
+                   ORDER BY e.created_at DESC, e.id DESC LIMIT 1)",
         )
         .bind(token_hash(token))
         .bind(&body.target)
