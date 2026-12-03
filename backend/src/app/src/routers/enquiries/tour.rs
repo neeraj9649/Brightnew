@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use actix_web::{web, HttpRequest};
+use actix_web::{web, HttpRequest, HttpResponse};
+
+mod session;
 use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
 use futures_util::{stream, StreamExt};
 use serde::{Deserialize, Serialize};
@@ -331,7 +333,7 @@ async fn verify_code(
     req: HttpRequest,
     challenge_id: web::Path<Uuid>,
     body: web::Json<Verification>,
-) -> Result<ApiResponse<Value>, ApiError> {
+) -> Result<HttpResponse, ApiError> {
     let Verification { draft, code, whatsapp_opt_in } = body.into_inner();
     let draft = draft.validate()?;
     let invalid = || {
@@ -396,8 +398,9 @@ async fn verify_code(
         if whatsapp_opt_in {
             queue_greeting(&mut tx, id, &draft.phone).await?;
         }
+        let response = session::verified_response(&req, &mut tx, &draft.phone, id).await?;
         tx.commit().await?;
-        return Ok(ApiResponse(json!({ "id": id })));
+        return Ok(response);
     }
 
     // Different codes for the same draft can still be valid after a resend.
@@ -416,8 +419,9 @@ async fn verify_code(
             queue_greeting(&mut tx, id, &draft.phone).await?;
         }
         link_enquiry(&mut tx, *challenge_id, id, &submitted_hash).await?;
+        let response = session::verified_response(&req, &mut tx, &draft.phone, id).await?;
         tx.commit().await?;
-        return Ok(ApiResponse(json!({ "id": id })));
+        return Ok(response);
     }
 
     let trip = resolve_trip(&mut tx, &draft.target).await?;
@@ -456,8 +460,9 @@ async fn verify_code(
     .fetch_one(&mut *tx)
     .await?;
     link_enquiry(&mut tx, *challenge_id, id, &submitted_hash).await?;
+    let response = session::verified_response(&req, &mut tx, &draft.phone, id).await?;
     tx.commit().await?;
-    Ok(ApiResponse(json!({ "id": id })))
+    Ok(response)
 }
 
 // A verified retry can record a new opt-in without creating another office notification.
@@ -646,7 +651,9 @@ async fn deliver(pool: &PgPool, job: NotificationJob) {
 }
 
 pub(super) fn configure(cfg: &mut web::ServiceConfig) {
-    cfg.route("/public/tour-enquiries/otp", web::post().to(request_code))
+    cfg.route("/public/tour-enquiries/session", web::get().to(session::restore))
+        .route("/public/tour-enquiries/session/dismiss", web::post().to(session::dismiss))
+        .route("/public/tour-enquiries/otp", web::post().to(request_code))
         .route(
             "/public/tour-enquiries/otp/{challenge_id}/verify",
             web::post().to(verify_code),
