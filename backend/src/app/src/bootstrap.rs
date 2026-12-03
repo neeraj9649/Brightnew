@@ -71,9 +71,8 @@ pub fn spawn_tour_whatsapp_greetings(pool: PgPool) {
         let mut tick = actix_web::rt::time::interval(std::time::Duration::from_secs(30));
         loop {
             tick.tick().await;
-            let enquiries = sqlx::query_as::<_, (Uuid, String, String, String, bool)>(
-                "SELECT id, name, whatsapp_greeting_to, whatsapp_message_sid,
-                        created_at < NOW() - INTERVAL '48 hours'
+            let enquiries = sqlx::query_scalar::<_, Uuid>(
+                "SELECT id
                  FROM enquiries
                  WHERE whatsapp_greeting_check_at <= NOW() AND whatsapp_greeting_status IS NULL
                    AND whatsapp_greeting_to IS NOT NULL AND whatsapp_message_sid IS NOT NULL
@@ -84,8 +83,8 @@ pub fn spawn_tour_whatsapp_greetings(pool: PgPool) {
             match enquiries {
                 Ok(rows) => {
                     let pool = &pool;
-                    stream::iter(rows).for_each_concurrent(5, |(id, name, phone, office_sid, expired)| async move {
-                        if let Err(error) = check_tour_whatsapp(pool, id, &name, &phone, &office_sid, expired).await {
+                    stream::iter(rows).for_each_concurrent(5, |id| async move {
+                        if let Err(error) = send_ready_tour_greeting(pool, id).await {
                             log::warn!("tour enquiry {id}: could not store WhatsApp greeting progress: {error}");
                         }
                     }).await;
@@ -96,33 +95,29 @@ pub fn spawn_tour_whatsapp_greetings(pool: PgPool) {
     });
 }
 
-async fn check_tour_whatsapp(pool: &PgPool, id: Uuid, name: &str, phone: &str, office_sid: &str, expired: bool) -> Result<(), sqlx::Error> {
-    if expired {
-        return stop_tour_greeting(pool, id, "expired", Some("Office delivery and greeting approval were not confirmed in time")).await;
-    }
-
-    // Reschedule before network calls. Another backend instance can recover if this process stops.
-    let reserved = sqlx::query(
+pub(crate) async fn send_ready_tour_greeting(pool: &PgPool, id: Uuid) -> Result<(), sqlx::Error> {
+    // The office SID confirms Twilio accepted that message. Reserve once across both workers.
+    let reserved = sqlx::query_as::<_, (String, String, bool)>(
         "UPDATE enquiries SET whatsapp_greeting_check_at = NOW() + INTERVAL '2 minutes'
-         WHERE id = $1 AND whatsapp_greeting_check_at <= NOW() AND whatsapp_greeting_status IS NULL",
+         WHERE id = $1 AND whatsapp_greeting_check_at <= NOW() AND whatsapp_greeting_status IS NULL
+           AND whatsapp_greeting_to IS NOT NULL AND whatsapp_message_sid IS NOT NULL
+         RETURNING name, whatsapp_greeting_to, created_at < NOW() - INTERVAL '48 hours'",
     )
     .bind(id)
-    .execute(pool)
+    .fetch_optional(pool)
     .await?;
-    if reserved.rows_affected() == 0 {
-        return Ok(());
+    let Some((name, phone, expired)) = reserved else { return Ok(()) };
+    if expired {
+        return stop_tour_greeting(pool, id, "expired", Some("The greeting could not be sent within 48 hours")).await;
     }
 
-    match shared::twilio::whatsapp_status(office_sid).await {
-        Ok((status, _)) if matches!(status.as_str(), "delivered" | "read") => {}
-        Ok((status, code)) if matches!(status.as_str(), "failed" | "undelivered" | "canceled") => {
-            let reason = format!("Office notification {status} (Twilio error {code:?})");
-            return stop_tour_greeting(pool, id, "office_not_delivered", Some(&reason)).await;
+    let template = match shared::twilio::approved_tour_greeting_template().await {
+        Ok(template) => template,
+        Err(error) => {
+            log::warn!("tour enquiry {id}: WhatsApp greeting template check failed: {error}");
+            return Ok(());
         }
-        _ => return Ok(()),
-    }
-
-    let Ok(template) = shared::twilio::approved_tour_greeting_template().await else { return Ok(()) };
+    };
     // Claim the send before calling Twilio so repeated delivery checks cannot greet twice.
     let claimed = sqlx::query(
         "UPDATE enquiries SET whatsapp_greeting_status = 'sending', whatsapp_greeting_check_at = NULL
@@ -135,9 +130,12 @@ async fn check_tour_whatsapp(pool: &PgPool, id: Uuid, name: &str, phone: &str, o
         return Ok(());
     }
 
-    let (sid, error) = match shared::twilio::send_tour_greeting_whatsapp(phone, name, &template).await {
+    let (sid, error) = match shared::twilio::send_tour_greeting_whatsapp(&phone, &name, &template).await {
         Ok(sid) => (Some(sid), None),
-        Err(error) => (None, Some(error)),
+        Err(error) => {
+            log::warn!("tour enquiry {id}: WhatsApp greeting send failed: {error}");
+            (None, Some(error))
+        }
     };
     sqlx::query(
         "UPDATE enquiries SET whatsapp_greeting_status = $2, whatsapp_greeting_message_sid = $3, whatsapp_greeting_error = $4

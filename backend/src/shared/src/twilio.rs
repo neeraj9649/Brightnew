@@ -200,15 +200,6 @@ fn whatsapp_message_sid(body: &serde_json::Value) -> Result<String, String> {
     body["sid"].as_str().map(str::to_string).ok_or_else(|| "Twilio returned no message SID".into())
 }
 
-/// Current status of a sent message: queued, sending, sent, delivered, read, failed or undelivered,
-/// plus Twilio's error code when there is one.
-pub async fn whatsapp_status(message_sid: &str) -> Result<(String, Option<i64>), String> {
-    let creds = credentials().ok_or("Twilio is not configured")?;
-    let url = format!("{MESSAGES_BASE}/{}/Messages/{message_sid}.json", creds.account_sid);
-    let body = call(&url, None).await?;
-    Ok((body["status"].as_str().unwrap_or_default().to_string(), body["error_code"].as_i64()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

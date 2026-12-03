@@ -393,6 +393,10 @@ async fn verify_code(
         return Err(invalid());
     }
     if let Some(id) = existing_enquiry {
+        if whatsapp_opt_in {
+            queue_greeting(&mut tx, id, &draft.phone).await?;
+        }
+        tx.commit().await?;
         return Ok(ApiResponse(json!({ "id": id })));
     }
 
@@ -408,6 +412,9 @@ async fn verify_code(
     .fetch_optional(&mut *tx)
     .await?;
     if let Some(id) = duplicate {
+        if whatsapp_opt_in {
+            queue_greeting(&mut tx, id, &draft.phone).await?;
+        }
         link_enquiry(&mut tx, *challenge_id, id, &submitted_hash).await?;
         tx.commit().await?;
         return Ok(ApiResponse(json!({ "id": id })));
@@ -431,8 +438,9 @@ async fn verify_code(
     };
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO enquiries (name, email, phone, message, source, ip_address, subject, tour_id, whatsapp_greeting_to, page_url,
-                                 tour_notification, tour_notification_due_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW()) RETURNING id",
+                                 tour_notification, tour_notification_due_at, whatsapp_greeting_check_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text, $10, $11, NOW(),
+                 CASE WHEN $9::text IS NOT NULL THEN NOW() END) RETURNING id",
     )
     .bind(&draft.name)
     .bind(email)
@@ -450,6 +458,20 @@ async fn verify_code(
     link_enquiry(&mut tx, *challenge_id, id, &submitted_hash).await?;
     tx.commit().await?;
     Ok(ApiResponse(json!({ "id": id })))
+}
+
+// A verified retry can record a new opt-in without creating another office notification.
+async fn queue_greeting(conn: &mut PgConnection, id: Uuid, phone: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE enquiries
+         SET whatsapp_greeting_to = $2, whatsapp_greeting_check_at = COALESCE(whatsapp_greeting_check_at, NOW())
+         WHERE id = $1 AND whatsapp_greeting_status IS NULL AND whatsapp_greeting_message_sid IS NULL",
+    )
+    .bind(id)
+    .bind(phone)
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 async fn link_enquiry(
@@ -561,10 +583,10 @@ async fn deliver(pool: &PgPool, job: NotificationJob) {
         .map_err(|error| error.to_string())?
     };
     let whatsapp = async {
-        if let Some(sid) = &job.whatsapp_message_sid {
-            return Ok(sid.clone());
+        if job.whatsapp_message_sid.is_some() {
+            return Ok::<(), String>(());
         }
-        shared::twilio::send_tour_enquiry_whatsapp([
+        let sid = shared::twilio::send_tour_enquiry_whatsapp([
             &whatsapp_label,
             &job.name,
             email_label,
@@ -572,14 +594,30 @@ async fn deliver(pool: &PgPool, job: NotificationJob) {
             &date,
             &travellers,
         ])
+        .await?;
+        let stored = sqlx::query(
+            "UPDATE enquiries SET whatsapp_message_sid = $2,
+                whatsapp_greeting_check_at = CASE
+                    WHEN whatsapp_greeting_status IS NULL AND whatsapp_greeting_to IS NOT NULL
+                    THEN COALESCE(whatsapp_greeting_check_at, NOW()) ELSE whatsapp_greeting_check_at END
+             WHERE id = $1 AND tour_notification_due_at = $3 AND whatsapp_message_sid IS NULL",
+        )
+        .bind(job.id)
+        .bind(sid)
+        .bind(job.tour_notification_due_at)
+        .execute(pool)
         .await
+        .map_err(|error| error.to_string())?;
+        if stored.rows_affected() != 0 {
+            if let Err(error) = crate::bootstrap::send_ready_tour_greeting(pool, job.id).await {
+                log::warn!("tour enquiry {}: could not process WhatsApp greeting: {error}", job.id);
+            }
+        }
+        Ok(())
     };
     let (email, whatsapp) = futures_util::future::join(email, whatsapp).await;
     let email_error = email.err();
-    let (whatsapp_sid, whatsapp_error) = match whatsapp {
-        Ok(sid) => (Some(sid), None),
-        Err(error) => (None, Some(error)),
-    };
+    let whatsapp_error = whatsapp.err();
     if let Some(error) = &email_error {
         log::warn!("Tour enquiry {}: email delivery failed: {error}", job.id);
     }
@@ -589,18 +627,14 @@ async fn deliver(pool: &PgPool, job: NotificationJob) {
     let retry = job.tour_notification_attempts + 1 < NOTIFICATION_ATTEMPTS
         && (email_error.is_some() || whatsapp_error.is_some());
     if let Err(error) = sqlx::query(
-        "UPDATE enquiries SET email_sent = $2, email_error = $3, whatsapp_message_sid = $4, whatsapp_error = $5,
-            whatsapp_greeting_check_at = CASE
-                WHEN whatsapp_message_sid IS NULL AND $4::text IS NOT NULL AND whatsapp_greeting_to IS NOT NULL THEN NOW()
-                ELSE whatsapp_greeting_check_at END,
-            tour_notification_due_at = CASE WHEN $6 THEN NOW() + INTERVAL '2 minutes' END,
+        "UPDATE enquiries SET email_sent = $2, email_error = $3, whatsapp_error = $4,
+            tour_notification_due_at = CASE WHEN $5 THEN NOW() + INTERVAL '2 minutes' END,
             tour_notification_attempts = tour_notification_attempts + 1
-         WHERE id = $1 AND tour_notification_due_at = $7",
+         WHERE id = $1 AND tour_notification_due_at = $6",
     )
     .bind(job.id)
     .bind(email_error.is_none())
     .bind(email_error)
-    .bind(whatsapp_sid)
     .bind(whatsapp_error)
     .bind(retry)
     .bind(job.tour_notification_due_at)
