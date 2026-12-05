@@ -8,7 +8,7 @@ import {
 import { images } from "../assets/images";
 import Burj_Al_Arab from "../assets/images/home/burj_al_arab.avif";
 import DubaiImg from "../assets/images/about/hero-dubai.jpg";
-import { jaipurHero } from "./jaipur";
+import { rajasthanHero } from "./rajasthan";
 import ThailandImg from "../assets/images/about/hero-thailand.webp";
 import homeHeroVideo from "../assets/videos/home-hero.mp4";
 import DubaiRoadImg from "../assets/images/home/dubai_road.avif";
@@ -26,7 +26,7 @@ export const navLinks: NavLinkItem[] = [
   { label: "About", to: "/about" },
   { label: "Dubai", to: "/dubai" },
   { label: "Thailand", to: "/thailand" },
-  { label: "Jaipur", to: "/jaipur" },
+  { label: "Rajasthan", to: "/rajasthan" },
   { label: "Holiday Packages", to: "/packages" },
   { label: "Services", to: "/#services" },
   // { label: "Corporate Travel", to: "/corporate-travel" },
@@ -34,12 +34,12 @@ export const navLinks: NavLinkItem[] = [
 ];
 
 export const heroContent = {
-  eyebrow: "Explore Dubai, Thailand & Jaipur",
+  eyebrow: "Explore Dubai, Thailand & Rajasthan",
   titleLine1: "Three Iconic Destinations.",
   titleLine2Prefix: "One Extraordinary ",
   titleHighlight: "Experience.",
   description:
-    "From Dubai's modern marvels and Thailand's tropical escapes to the royal heritage of Jaipur, we craft personalized holidays that match your travel style.",
+    "From Dubai's modern marvels and Thailand's tropical escapes to the royal heritage of Rajasthan, we craft personalized holidays that match your travel style.",
   primaryCta: { label: "Plan Your Trip", to: "/enquiry" },
   secondaryCta: { label: "Explore Destinations", to: "/packages" },
   backgroundImage: images.hero,
@@ -122,7 +122,7 @@ export const destinationsContent = {
   eyebrow: "Discover Our Destinations",
   title: "Three Iconic Destinations. Endless Experiences.",
   description:
-    "Explore Dubai’s skyline, Thailand’s tropical islands and Jaipur’s royal architecture with handpicked experiences and curated holidays.",
+    "Explore Dubai’s skyline, Thailand’s tropical islands and Rajasthan’s royal architecture with handpicked experiences and curated holidays.",
 };
 
 export const destinations: DestinationItem[] = [
@@ -139,7 +139,7 @@ export const destinations: DestinationItem[] = [
       { label: "Marina Cruise", icon: LuSailboat },
     ],
     primaryCta: { label: "Explore Dubai", to: "/dubai" },
-    secondaryCta: { label: "View Dubai Packages", to: "/packages?destination=dubai" },
+    secondaryCta: { label: "View Dubai Experiences", to: "/experiences?destination=dubai" },
   },
   {
     id: "thailand",
@@ -154,17 +154,17 @@ export const destinations: DestinationItem[] = [
       { label: "Island Hopping", icon: LuUmbrella },
     ],
     primaryCta: { label: "Explore Thailand", to: "/thailand" },
-    secondaryCta: { label: "View Thailand Packages", to: "/packages?destination=thailand" },
+    secondaryCta: { label: "View Thailand Experiences", to: "/experiences?destination=thailand" },
   },
   {
-    id: "jaipur",
-    label: "Jaipur",
-    title: ["Explore", "the Pink City", "of Rajasthan"],
+    id: "rajasthan",
+    label: "Rajasthan",
+    title: ["Explore", "the Royal Heritage", "of Rajasthan"],
     description: "Discover Jaipur’s forts, palaces, painted gates and old-city bazaars, then sample Rajasthani dishes.",
-    image: jaipurHero.image,
-    highlights: jaipurHero.features,
-    primaryCta: { label: "Explore Jaipur", to: "/jaipur" },
-    secondaryCta: { label: "View Jaipur Packages", to: "/packages?destination=jaipur" },
+    image: rajasthanHero.image,
+    highlights: rajasthanHero.features,
+    primaryCta: { label: "Explore Rajasthan", to: "/rajasthan" },
+    secondaryCta: { label: "View Rajasthan Experiences", to: "/experiences?destination=rajasthan" },
   },
 ];
 

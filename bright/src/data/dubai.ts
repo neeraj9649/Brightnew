@@ -13,7 +13,7 @@ export const dubaiHero: DestinationHero = {
     { label: "Luxury Shopping", icon: LuShoppingBag },
     { label: "Family Attractions", icon: LuUsers },
   ],
-  primaryCta: { label: "Explore Dubai Packages", to: "/packages" },
+  primaryCta: { label: "Explore Dubai Experiences", to: "/experiences?destination=dubai" },
   secondaryCta: { label: "Plan Your Trip", to: "/enquiry" },
   image: images.dubai.hero,
   gallery: [images.dubai.burjAlArabBeach, desertDunes],

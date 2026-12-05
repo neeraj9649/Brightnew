@@ -24,15 +24,8 @@ export const whyEnquire = {
 };
 
 export const enquiryOptions = {
-  destinations: ["Dubai", "Thailand", "Jaipur"],
+  destinations: ["Dubai", "Thailand", "Rajasthan"],
   travellerTypes: ["Family", "Couple", "Solo", "Friends", "Business"],
   durations: ["3 – 4 Days", "5 – 7 Days", "8 – 10 Days", "10+ Days"],
   budgets: ["Budget", "Comfortable", "Premium", "Luxury"],
-  countryCodes: [
-    { code: "+91", flag: "🇮🇳" },
-    { code: "+971", flag: "🇦🇪" },
-    { code: "+66", flag: "🇹🇭" },
-    { code: "+44", flag: "🇬🇧" },
-    { code: "+1", flag: "🇺🇸" },
-  ],
 };

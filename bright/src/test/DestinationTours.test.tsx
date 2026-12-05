@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import Dubai from "../pages/home/dubai/Dubai";
-import Jaipur from "../pages/home/jaipur/Jaipur";
+import Rajasthan from "../pages/home/rajasthan/Rajasthan";
 import Thailand from "../pages/home/thailand/Thailand";
 import type { PackageType, TourCard } from "../services/tours";
 
@@ -80,17 +80,17 @@ it("shows Thailand holidays without a missing experiences section and prioritize
   expect(screen.queryByRole("heading", { name: "Top Thailand Experiences" })).not.toBeInTheDocument();
 });
 
-it("shows published Jaipur packages of both types and links Jaipur enquiries", async () => {
-  mockCatalogue("Jaipur", [
-    tour("Amber Fort walk", "Jaipur", "individual"),
-    tour("Pink City weekend", "Jaipur", "holiday"),
+it("shows published Rajasthan packages of both types and links Rajasthan enquiries", async () => {
+  mockCatalogue("Rajasthan", [
+    { ...tour("Amber Fort walk", "Rajasthan", "individual"), city: "Jaipur" },
+    { ...tour("Pink City weekend", "Rajasthan", "holiday"), city: "Jaipur" },
   ]);
-  open(Jaipur);
+  open(Rajasthan);
 
-  expect(await screen.findByRole("heading", { name: "Top Jaipur Experiences" })).toBeInTheDocument();
-  expect(await screen.findByRole("heading", { name: "Featured Jaipur Holiday Packages" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Amber Fort walk" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Top Rajasthan Experiences" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Featured Rajasthan Holiday Packages" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Amber Fort walk.*Jaipur/ })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Pink City weekend" })).toBeInTheDocument();
-  const enquiryLinks = screen.getAllByRole("link", { name: "Plan Your Jaipur Trip" });
-  expect(enquiryLinks.every((link) => link.getAttribute("href") === "/enquiry?destination=Jaipur")).toBe(true);
+  const enquiryLinks = screen.getAllByRole("link", { name: "Plan Your Rajasthan Trip" });
+  expect(enquiryLinks.every((link) => link.getAttribute("href") === "/enquiry?destination=Rajasthan")).toBe(true);
 });

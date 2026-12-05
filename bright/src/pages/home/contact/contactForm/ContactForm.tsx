@@ -4,7 +4,8 @@ import { LuChevronDown, LuMail, LuMessageSquareText, LuSend, LuUser } from "reac
 
 import Reveal from "../../../../components/common/Reveal";
 import { contactSubjects } from "../../../../data/contact";
-import { enquiryOptions } from "../../../../data/enquiry";
+import EnquiryPhone from "../../../../components/common/EnquiryPhone";
+import { enquiryContactNumber, type EnquiryCountry } from "../../../../services/enquiryPhone";
 
 const MAX = 500;
 const API_URL = (import.meta.env.VITE_PUBLIC_API_URL || import.meta.env.VITE_TOURS_API_URL || "https://bp.nsiif.in").replace(/\/+$/, "");
@@ -24,13 +25,26 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
 
 /** "How Can We Help You?" message form. */
 const ContactForm = () => {
+  const [country, setSelectedCountry] = useState<EnquiryCountry>("IN");
+  const [nationalPhone, setNationalPhone] = useState("");
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const requestPending = useRef(false);
 
+  function setCountry(next: EnquiryCountry) {
+    setSelectedCountry(next);
+    setNationalPhone("");
+  }
+
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (requestPending.current) return;
+
+    const phone = enquiryContactNumber(country, nationalPhone);
+    if (!phone) {
+      toast.error("Enter a valid phone number for the selected country.");
+      return;
+    }
 
     const form = e.currentTarget;
     const data = new FormData(form);
@@ -45,7 +59,7 @@ const ContactForm = () => {
         body: JSON.stringify({
           name: field("name"),
           email: field("email"),
-          phone: `${field("countryCode")} ${field("phone")}`,
+          phone,
           subject: field("subject"),
           message: field("message"),
           source: "contact",
@@ -62,6 +76,7 @@ const ContactForm = () => {
       }
       toast.success("Message sent! Our team will get back to you shortly.");
       form.reset();
+      setCountry("IN");
       setMessage("");
     } catch {
       toast.error(SEND_ERROR);
@@ -97,32 +112,10 @@ const ContactForm = () => {
           </Field>
 
           <Field label="WhatsApp / Phone Number">
-            <div className="flex gap-2">
-              <label className={`${box} w-[104px] shrink-0`}>
-                <select name="countryCode" aria-label="Country code" defaultValue="+91" className={`${bare} cursor-pointer appearance-none pr-5`}>
-                  {enquiryOptions.countryCodes.map(({ code, flag }) => (
-                    <option key={code} value={code}>
-                      {flag} {code}
-                    </option>
-                  ))}
-                </select>
-                <LuChevronDown className="pointer-events-none absolute right-2.5 text-[14px]" aria-hidden />
-              </label>
-              <label className={`${box} flex-1`}>
-                <input
-                  name="phone"
-                  type="tel"
-                  required
-                  aria-label="WhatsApp / Phone Number"
-                  inputMode="tel"
-                  autoComplete="tel-national"
-                  pattern="[0-9 ]{6,15}"
-                  title="Digits only, 6–15 numbers"
-                  placeholder="98765 43210"
-                  className={bare}
-                />
-              </label>
-            </div>
+            <EnquiryPhone
+              country={country} setCountry={setCountry} nationalPhone={nationalPhone}
+              setNationalPhone={setNationalPhone} label="WhatsApp / Phone Number" mobileOnly={false} className={box}
+            />
           </Field>
 
           <Field label="Subject">

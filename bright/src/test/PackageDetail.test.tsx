@@ -1,3 +1,4 @@
+import DetailedEnquiry from "../components/common/DetailedEnquiry";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -31,7 +32,15 @@ const mockTour = (tour: TourDetail | null) => {
   vi.stubGlobal("fetch", (url: string, options: RequestInit) => (
     url.includes("/public/stories?")
       ? Promise.resolve({ ok: true, json: async () => ({ success: true, data: [] }) })
-      : fetch(url, options)
+      : url.includes("/public/tour-enquiries/session?")
+        ? Promise.resolve({ ok: true, json: async () => ({
+            success: true,
+            data: url.includes("another-tour") ? {
+              profile: { name: "Asha Singh", phone: "+919876543210", email: "asha@example.com", travellers: "3–5 travellers" },
+              receipt: { id: "enquiry-1", name: "Asha Singh", target: `tour:${id}` },
+            } : null,
+          }) })
+        : fetch(url, options)
   ));
   return fetch;
 };
@@ -48,6 +57,7 @@ function openPackage() {
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -132,9 +142,9 @@ it.each(["", "2099-03-01"])("verifies the phone before submitting a tour enquiry
     .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { id: "enquiry-1" } }) });
   openPackage();
   await screen.findByRole("heading", { name: fullTour.headline });
-  fireEvent.change(screen.getByRole("textbox", { name: "Full name" }), { target: { value: "Asha Singh" } });
+  fireEvent.change(await screen.findByRole("textbox", { name: "Full name" }), { target: { value: "Asha Singh" } });
   fireEvent.change(screen.getByRole("textbox", { name: "Email address" }), { target: { value: "asha@example.com" } });
-  fireEvent.change(screen.getByRole("textbox", { name: "WhatsApp number" }), { target: { value: "9876543210" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Phone number" }), { target: { value: "9876543210" } });
   fireEvent.change(screen.getByLabelText("Preferred travel date (optional)"), { target: { value: date } });
   const travellers = screen.getByRole("combobox", { name: "Number of travellers" });
   expect(within(travellers).getAllByRole("option").map((option) => option.textContent))
@@ -144,10 +154,10 @@ it.each(["", "2099-03-01"])("verifies the phone before submitting a tour enquiry
 
   const code = await screen.findByRole("textbox", { name: "Verification code" });
   expect(toast.success).not.toHaveBeenCalled();
-  expect(screen.getByText(/you agree to receive a WhatsApp confirmation/i)).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: /WhatsApp confirmation/i })).not.toBeChecked();
   const draft = {
-    name: "Asha Singh", phone: "9876543210",
-    target: { kind: "tour", tour_id: id, email: "asha@example.com", travellers: "3–5", date: date || null, whatsapp_opt_in: true },
+    name: "Asha Singh", phone: "+919876543210",
+    target: { kind: "tour", tour_id: id, email: "asha@example.com", travellers: "3–5", date: date || null },
   };
   const [otpUrl, otpRequest] = fetch.mock.calls[1];
   expect(otpUrl).toMatch(/\/public\/tour-enquiries\/otp$/);
@@ -160,11 +170,30 @@ it.each(["", "2099-03-01"])("verifies the phone before submitting a tour enquiry
   expect(toast.success).not.toHaveBeenCalled();
 
   fireEvent.change(code, { target: { value: "042113" } });
+  if (date) fireEvent.click(screen.getByRole("checkbox", { name: /WhatsApp confirmation/i }));
   fireEvent.click(verify);
   await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Your enquiry was submitted successfully."));
+  expect(screen.getByText("Hey, Asha Singh!")).toBeInTheDocument();
+  expect(screen.getByText(`We received your enquiry about ${fullTour.title}.`)).toBeInTheDocument();
   const [verifyUrl, verifyRequest] = fetch.mock.calls[3];
   expect(verifyUrl).toBe(otpUrl + "/challenge-1/verify");
-  expect(JSON.parse(verifyRequest.body)).toEqual({ draft, code: "042113" });
+  expect(JSON.parse(verifyRequest.body)).toEqual({ draft, code: "042113", whatsapp_opt_in: Boolean(date) });
+  expect(screen.queryByRole("textbox", { name: "Verification code" })).not.toBeInTheDocument();
+  cleanup();
+  render(<DetailedEnquiry subject={{ kind: "tour", tour_id: "another-tour" }} title="Another Tour" />);
+  expect(await screen.findByRole("textbox", { name: "Full name" })).toHaveValue("Asha Singh");
+  expect(screen.getByRole("textbox", { name: "Email address" })).toHaveValue("asha@example.com");
+  expect(screen.getByRole("textbox", { name: "Phone number" })).toHaveValue("9876543210");
+  expect(screen.getByRole("combobox", { name: "Number of travellers" })).toHaveValue("3–5");
+  expect(screen.getByLabelText("Preferred travel date (optional)")).toHaveValue("");
+  expect(screen.queryByText("Hey, Asha Singh!")).not.toBeInTheDocument();
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { id: "enquiry-2" } }) });
+  fireEvent.click(screen.getByRole("button", { name: "Submit Enquiry" }));
+  expect(await screen.findByText("We received your enquiry about Another Tour.")).toBeInTheDocument();
+  expect(fetch.mock.calls[4][0]).toBe("/public/tour-enquiries/session/submit");
+  expect(JSON.parse(fetch.mock.calls[4][1].body)).toMatchObject({
+    draft: { phone: "+919876543210", target: { kind: "tour", tour_id: "another-tour" } },
+  });
   expect(screen.queryByRole("textbox", { name: "Verification code" })).not.toBeInTheDocument();
 });
 

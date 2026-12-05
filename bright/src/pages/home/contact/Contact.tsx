@@ -15,7 +15,7 @@ const Contact = () => (
       <title>Contact Us — Bright Wings Travel & Tourism</title>
       <meta
         name="description"
-        content="Call, email or WhatsApp Bright Wings, or visit our offices in Jaipur and Dubai. We help you plan holidays to Dubai and Thailand."
+        content="Call, email or WhatsApp Bright Wings, or visit our offices in Jaipur and Dubai. We help you plan holidays to Dubai, Thailand and Rajasthan."
       />
     </Helmet>
     <PageHero hero={contactHero} className="pb-36 sm:pb-40" />

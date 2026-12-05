@@ -49,7 +49,7 @@ function DetailPage({ detail }: { detail: TourDetail }) {
         {hero && <img className="pd-hero-image" src={hero} alt="" loading="eager" {...highImagePriority} />}
         <div className={`pd-wrap pd-hero-grid${heroPhotos.length ? "" : " pd-hero-single"}`}>
           <div>
-            {detail.location && <p className="pd-location">{detail.location} <LuMapPin aria-hidden /></p>}
+            {detail.location && <p className="pd-location">{[detail.city, detail.location].filter(Boolean).join(", ")} <LuMapPin aria-hidden /></p>}
             <h1>{title}</h1>
             {summary && <p className="pd-intro">{summary}</p>}
             {(detail.duration || audience || detail.activity_type) && <ul className="pd-facts">
@@ -149,7 +149,7 @@ function DetailPage({ detail }: { detail: TourDetail }) {
           </section>}
         </div>
         <aside className="pd-sidebar">
-          <DetailedEnquiry key={detail.id} subject={{ kind: "tour", tour_id: detail.id }} />
+          <DetailedEnquiry key={detail.id} title={detail.title} subject={{ kind: "tour", tour_id: detail.id }} />
           {detail.location && <LocationStories location={detail.location} compact />}
         </aside>
       </div>

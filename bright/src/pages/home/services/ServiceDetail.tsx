@@ -55,7 +55,7 @@ function ServicePage({ service }: { service: WebsiteService }) {
             </ul>
           </section>}
         </div>
-        <aside className="self-start"><DetailedEnquiry subject={{ kind: "service", service_slug: service.slug }} /></aside>
+        <aside className="self-start"><DetailedEnquiry key={service.slug} title={service.title} subject={{ kind: "service", service_slug: service.slug }} /></aside>
       </div>
     </div>
   );

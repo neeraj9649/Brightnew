@@ -80,7 +80,7 @@ const AboutDestination = ({ about, destination }: { about: DestinationAbout; des
         </Reveal>
 
         <Reveal delay={0.2} className="lg:-mt-16">
-          <QuickEnquiry destination={destination} />
+          <QuickEnquiry key={destination} destination={destination} />
         </Reveal>
       </div>
     </section>

@@ -4,7 +4,7 @@ import { images } from "../assets/images";
 export const packagesHero = {
   eyebrow: "Holiday Packages",
   title: "Find Your Perfect Escape.",
-  description: "Curated holidays in Dubai, Thailand and Jaipur for families, couples, groups and business travellers.",
+  description: "Curated holidays in Dubai, Thailand and Rajasthan for families, couples, groups and business travellers.",
   image: images.packages.hero,
 };
 

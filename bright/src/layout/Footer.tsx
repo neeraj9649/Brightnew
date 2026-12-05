@@ -13,8 +13,8 @@ const CONTACTS: { icon: IconType; label: string; lines: { text: string; href: st
     icon: LuPhoneCall,
     label: "Call Agent",
     lines: [
-      { text: "+91 7732957732", href: "tel:+917732957732" },
       { text: "+971 526099279", href: "tel:+971526099279" },
+      { text: "+91 7732957732", href: "tel:+917732957732" },
     ],
   },
   { icon: LuClock, label: "Opening Time", lines: [{ text: "Hours: Mon–Sat: 8am – 9pm", href: "" }] },
@@ -33,7 +33,7 @@ const SOCIALS = [
 const DESTINATIONS = [
   { label: "Dubai", to: "/dubai" },
   { label: "Thailand", to: "/thailand" },
-  { label: "Jaipur", to: "/jaipur" },
+  { label: "Rajasthan", to: "/rajasthan" },
 ];
 
 const USEFUL_LINKS = [

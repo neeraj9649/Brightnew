@@ -16,7 +16,10 @@ export const contactHero = {
 };
 
 export const contactChannels = {
-  call: { title: "Call Our Team", lines: [{ text: PHONE_IN, href: tel(PHONE_IN) }, { text: PHONE_AE, href: tel(PHONE_AE) }] },
+  call: { title: "Call Our Team", lines: [
+    { text: PHONE_AE, href: tel(PHONE_AE) },
+    { text: PHONE_IN, href: tel(PHONE_IN) }
+  ] },
   email: { title: "Email Us", lines: [{ text: EMAIL, href: `mailto:${EMAIL}` }] },
   // ponytail: WhatsApp goes to the India number; swap if the team uses the UAE one for chat
   whatsapp: { title: "Chat on WhatsApp", text: "Get quick assistance from our travel team.", href: "https://wa.me/917732957732" },
@@ -43,16 +46,6 @@ const officeLinks = (o: Office) => ({
 export const offices = (
   [
     {
-      name: "India Office",
-      city: "Jaipur",
-      flag: "🇮🇳",
-      address: ["Office No. G-2, Vinayak Residency,", "Shiv Vihar, AB Lalpura, Gandhi Path West,", "Jaipur – 302021, Rajasthan, India."],
-      phone: PHONE_IN,
-      // pinned place: "Bright Wings Travel and Tourism" (Jaipur)
-      mapQuery: "26.9214908,75.7542774",
-      mapsUrl: "https://maps.app.goo.gl/2Pxt4JNhZiJEWiBv6",
-    },
-    {
       name: "Dubai Office",
       city: "Al Quoz",
       flag: "🇦🇪",
@@ -61,6 +54,16 @@ export const offices = (
       // pinned place: "Bright Wings Travel and Tourism L.L.C"
       mapQuery: "25.1525169,55.2448163",
       mapsUrl: "https://maps.app.goo.gl/FphqzHdQ7PhHrd5a9",
+    },
+    {
+      name: "India Office",
+      city: "Jaipur",
+      flag: "🇮🇳",
+      address: ["Office No. G-2, Vinayak Residency,", "Shiv Vihar, AB Lalpura, Gandhi Path West,", "Jaipur – 302021, Rajasthan, India."],
+      phone: PHONE_IN,
+      // pinned place: "Bright Wings Travel and Tourism" (Jaipur)
+      mapQuery: "26.9214908,75.7542774",
+      mapsUrl: "https://maps.app.goo.gl/2Pxt4JNhZiJEWiBv6",
     },
   ] satisfies Office[]
 ).map((o) => ({ ...o, links: officeLinks(o) }));

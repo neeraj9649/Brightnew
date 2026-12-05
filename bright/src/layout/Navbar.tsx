@@ -22,7 +22,7 @@ const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Pages whose hero sits under a transparent header.
-  const overlaysHero = isServiceDetail || ["/", "/about", "/dubai", "/thailand", "/jaipur", "/packages", "/experiences", "/enquiry", "/contact"].includes(pathname);
+  const overlaysHero = isServiceDetail || ["/", "/about", "/dubai", "/thailand", "/rajasthan", "/packages", "/experiences", "/enquiry", "/contact"].includes(pathname);
   const solid = !overlaysHero || scrolled || menuOpen;
 
   useEffect(() => setMenuOpen(false), [pathname]);

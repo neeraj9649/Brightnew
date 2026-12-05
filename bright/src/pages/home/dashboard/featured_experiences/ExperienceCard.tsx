@@ -42,7 +42,7 @@ const ExperienceCard = ({ experience: e }: ExperienceCardProps) => (
 
       {e.location && <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full border border-white/70 bg-black/20 px-2.5 py-0.5 text-[11.5px] capitalize text-white">
         <LuMapPin className="text-[12px]" aria-hidden />
-        {e.location}
+        {[e.city, e.location].filter(Boolean).join(", ")}
       </span>}
 
       <div className="absolute inset-x-0 bottom-0 flex items-end gap-2 p-4 pr-3 text-white">

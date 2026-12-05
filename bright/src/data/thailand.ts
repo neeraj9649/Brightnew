@@ -19,7 +19,7 @@ export const thailandHero: DestinationHero = {
     { label: "Island Hopping", icon: LuSailboat },
     { label: "Food & Wellness", icon: LuSoup },
   ],
-  primaryCta: { label: "Explore Thailand Packages", to: "/packages" },
+  primaryCta: { label: "Explore Thailand Experiences", to: "/experiences?destination=thailand" },
   secondaryCta: { label: "Plan Your Thailand Trip", to: "/enquiry" },
   image: images.thailand.hero,
   gallery: [ watArun,thaiHouse, thaiSea ],

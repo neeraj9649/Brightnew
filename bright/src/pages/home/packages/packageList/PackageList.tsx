@@ -6,6 +6,7 @@ import PalmLeaf from "../../../../components/common/PalmLeaf";
 import { images } from "../../../../assets/images";
 
 import { useTours, type PackageType, type TourCard } from "../../../../services/tours";
+import { destinationName } from "../../../../data/destination";
 import TourListStatus from "../../destination/TourListStatus";
 import PackageCard from "../../destination/featuredPackages/PackageCard";
 
@@ -46,7 +47,7 @@ const PackageList = ({ type = "holiday" }: { type?: PackageType }) => {
   const top = useRef<HTMLDivElement>(null);
   const [params, setParams] = useSearchParams();
 
-  const destination = params.get("destination")?.trim() ?? "";
+  const destination = destinationName(params.get("destination") ?? "");
   const dest = destination.toLowerCase();
   const showLocations = type === "individual";
   const sortKey = params.get("sort") ?? "popularity";

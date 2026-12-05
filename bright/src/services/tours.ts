@@ -7,6 +7,7 @@ export interface TourCard {
   title: string;
   card_image: string;
   location: string;
+  city?: string;
   duration: string;
   activity_type: string;
   summary: string;

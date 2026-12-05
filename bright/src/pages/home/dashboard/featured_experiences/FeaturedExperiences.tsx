@@ -75,7 +75,7 @@ const FeaturedExperiences = () => {
           </div>
           <span className="hidden h-20 w-px bg-[#e3c89a] lg:block" aria-hidden />
           <p className="max-w-[440px] text-[14.5px] leading-[1.65] text-[#55555c]">
-            Handpicked experiences in Dubai, Thailand and Jaipur that bring you closer to the culture, adventure and unique charm of each
+            Handpicked experiences in Dubai, Thailand and Rajasthan that bring you closer to the culture, adventure and unique charm of each
             destination.
           </p>
         </Reveal>

@@ -43,3 +43,8 @@ export interface DestinationCta {
 /** Unsplash CDN URL for array-driven (dynamic) cards. */
 export const unsplash = (id: string, w = 700, h = 520) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&h=${h}&q=75`;
+
+export function destinationName(value: string): string {
+  const name = value.trim();
+  return name.toLowerCase() === "jaipur" ? "Rajasthan" : name;
+}

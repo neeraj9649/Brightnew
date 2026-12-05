@@ -14,7 +14,7 @@ interface PackageCardProps {
 const pill = "absolute left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold shadow-sm";
 
 /** Package card: photo with duration pill, title, blurb, View Details + Enquire Now. Shared by destination pages and /packages. */
-const PackageCard = ({ pkg: { id, duration, title, summary, card_image, location, activity_type }, index, showBadge }: PackageCardProps) => {
+const PackageCard = ({ pkg: { id, duration, title, summary, card_image, location, city, activity_type }, index, showBadge }: PackageCardProps) => {
   const reduce = useReducedMotion();
 
   return (
@@ -35,7 +35,7 @@ const PackageCard = ({ pkg: { id, duration, title, summary, card_image, location
         {showBadge && location && (
           <span className={`${pill} top-3 bg-navy/80 text-white backdrop-blur-sm`}>
             <LuMapPin className="text-[13px] text-[#f2b84b]" aria-hidden />
-            {location}
+            {[city, location].filter(Boolean).join(", ")}
           </span>
         )}
         {duration && <span className={`${pill} ${showBadge && location ? "bottom-3" : "top-3"} bg-white/95 text-ink`}>
@@ -46,6 +46,7 @@ const PackageCard = ({ pkg: { id, duration, title, summary, card_image, location
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <h3 className="text-[17px] font-bold tracking-[-0.01em] text-ink sm:text-[18px]">{title}</h3>
+        {!showBadge && city && <p className="mt-1 text-xs text-ink/70">{city}</p>}
         {activity_type && <p className="mt-1 text-xs font-semibold text-[#775008]">{activity_type}</p>}
         {summary && <p className="mt-1.5 text-[14px] leading-[1.5] text-[#3f4150]">{summary}</p>}
         <div className="mt-auto grid grid-cols-2 gap-3 pt-4">

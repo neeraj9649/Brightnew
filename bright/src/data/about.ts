@@ -8,9 +8,9 @@ import { images } from "../assets/images";
 export const aboutHero = {
   eyebrow: "About Bright Wings",
   titleLine1: "Your Travel Partner for",
-  titleLine2: "Dubai & Thailand",
+  titleLine2: "Dubai, Thailand & Rajasthan",
   description:
-    "At Bright Wings Travel & Tourism, we believe every great journey begins with thoughtful planning. We help travellers discover Dubai and Thailand through personalized holiday experiences, carefully considered arrangements and dedicated assistance.",
+    "At Bright Wings Travel & Tourism, we believe every great journey begins with thoughtful planning. We help travellers discover Dubai, Thailand and Rajasthan through personalized holiday experiences, carefully considered arrangements and dedicated assistance.",
   primaryCta: { label: "Plan Your Trip", to: "/enquiry" },
   secondaryCta: { label: "Explore Destinations", to: "/packages" },
   image: images.about.hero,
@@ -24,7 +24,7 @@ export interface AboutHighlight {
 
 export const aboutHighlights: AboutHighlight[] = [
   { title: "Personalized Planning", subtitle: "Trips tailored to you", icon: LuUsersRound },
-  { title: "Dubai & Thailand", subtitle: "Destination expertise", icon: LuMapPinned },
+  { title: "Dubai, Thailand & Rajasthan", subtitle: "Destination expertise", icon: LuMapPinned },
   { title: "Trusted Support", subtitle: "Assistance at every step", icon: LuTrophy },
   { title: "Memorable Experiences", subtitle: "Holidays that truly count", icon: LuMessageCircleHeart },
 ];
@@ -34,7 +34,7 @@ export const aboutStory = {
   titleLine1: "Passion for Travel,",
   titleLine2: "Commitment to You.",
   description:
-    "Bright Wings was built around a simple idea: make international travel planning more personal, convenient and memorable. With a focus on Dubai and Thailand, we help travellers explore destinations with greater clarity, thoughtful recommendations and assistance throughout their travel-planning journey.",
+    "Bright Wings was built around a simple idea: make international travel planning more personal, convenient and memorable. With a focus on Dubai, Thailand and Rajasthan, we help travellers explore destinations with greater clarity, thoughtful recommendations and assistance throughout their travel-planning journey.",
   imageDubai: images.about.storyDubai,
   imageThailand: images.about.storyThailand,
 };
@@ -59,8 +59,8 @@ export const aboutFounder = {
   image: images.about.founder,
   bio: [
     "Monika Nimiwal is the founder of Bright Wings Travel & Tourism. She built the company to give families and travellers one trusted place to plan their whole journey, from flights, visas and hotels to airport transfers and sightseeing.",
-    "With offices in Dubai (UAE) and Jaipur, Rajasthan (India), India and Al Quoz, Dubai, Bright Wings looks after travellers at both ends of the trip. Under Monika's leadership the team designs personalised itineraries, from Desert Safaris and the Burj Khalifa to relaxed days on Jumeirah Beach, and stays in touch from the first call until everyone is home.",
-    "Her focus is simple: easy booking, fair prices and honest advice, so every holiday planned with Bright Wings is one the whole family remembers.",
+    "With offices in Dubai (UAE) and Jaipur, Rajasthan (India), Bright Wings looks after travellers at both ends of the trip. Under Monika's leadership the team designs personalised itineraries, from Desert Safaris and the Burj Khalifa to relaxed days on Jumeirah Beach, and stays in touch from the first call until everyone is home.",
+    "My vision for Bright Wings is clear: we do not simply sell travel packages; we deliver happiness, comfort, and peace of mind. Every itinerary we design reflects our commitment to personal care and attention to detail. Our goal is for every client to feel that Bright Wings is an extension of their family, not just a travel company."
   ],
 };
 
@@ -68,7 +68,7 @@ export const aboutWhyChoose = {
   title: "Why Choose Bright Wings?",
   items: [
     { label: "Personalized holiday planning", icon: LuPlane },
-    { label: "Dubai & Thailand destination expertise", icon: LuTreePalm },
+    { label: "Dubai, Thailand & Rajasthan destination expertise", icon: LuTreePalm },
     { label: "Flexible travel arrangements", icon: LuCalendarDays },
     { label: "Dedicated customer assistance", icon: LuHeadset },
     { label: "Clear and timely communication", icon: LuMessageSquare },

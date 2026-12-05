@@ -3,9 +3,9 @@
 .pd-enquiry > button:disabled { cursor: wait; opacity: 0.7; }
 .pd-enquiry h2 { font: inherit; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
 .pd-enquiry h2 svg { color: #e9a320; flex-shrink: 0; }
-.pd-enquiry label { display: flex; align-items: center; gap: 8px; background: #fff; color: #122941; border-radius: 8px; padding-inline: 9px; }
+.pd-enquiry fieldset label, .pd-enquiry .pd-phone { display: flex; align-items: center; gap: 8px; background: #fff; color: #122941; border-radius: 8px; padding-inline: 9px; }
 .pd-enquiry label svg { flex-shrink: 0; }
-.pd-enquiry :is(input, select) { width: 100%; min-width: 0; min-height: 37px; font-size: 14px; }
+.pd-enquiry fieldset :is(input, select) { width: 100%; min-width: 0; min-height: 37px; font-size: 14px; }
 .pd-date-optional { flex-shrink: 0; color: #526373; font-size: 11px; }
 .pd-enquiry .pd-travellers { position: relative; }
 .pd-travellers > svg { color: #8a5607; }
@@ -21,3 +21,5 @@
   color: #102438; font-size: 13px; font-weight: 700;
 }
 .pd-enquiry .pd-button:hover { background: #ffda78; }
+
+.pd-enquiry .pd-phone:focus-within { outline: 2px solid #ffc342; }

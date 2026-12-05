@@ -37,6 +37,14 @@ it("sends every field once and waits for mail confirmation before showing succes
   const fetch = vi.fn(() => new Promise<Response>((resolve) => { resolveEnquiry = resolve; }));
   vi.stubGlobal("fetch", fetch);
   const form = filledForm();
+  fireEvent.click(screen.getByRole("button", { name: "Country calling code" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Search countries or calling codes" }), { target: { value: "Brazil" } });
+  fireEvent.click(screen.getByRole("button", { name: "Brazil +55" }));
+  const phone = screen.getByRole("textbox", { name: "WhatsApp / Phone Number" });
+  fireEvent.change(phone, { target: { value: "11" } });
+  fireEvent.submit(form);
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.change(phone, { target: { value: "1132345678" } });
 
   fireEvent.submit(form);
   expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
@@ -51,7 +59,7 @@ it("sends every field once and waits for mail confirmation before showing succes
     body: JSON.stringify({
       name: "Asha Sharma",
       email: "asha@example.com",
-      phone: "+91 98765 43210",
+      phone: "+551132345678",
       subject: "Dubai Holiday",
       message: "Five days in Dubai",
       source: "contact",

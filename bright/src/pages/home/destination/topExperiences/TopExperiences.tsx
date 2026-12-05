@@ -35,7 +35,7 @@ const TopExperiences = ({ data, destination }: { data: DestinationListing; desti
             <LuChevronLeft className="text-lg" aria-hidden />
           </button>
           <ul ref={track} className="scrollbar-hide -mb-6 -mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-8 pt-4">
-            {items.map(({ id, title, activity_type, card_image }, i) => (
+            {items.map(({ id, title, activity_type, city, card_image }, i) => (
               <motion.li
                 key={id}
                 initial={reduce ? false : { opacity: 0, y: 24 }}
@@ -58,7 +58,7 @@ const TopExperiences = ({ data, destination }: { data: DestinationListing; desti
                   <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3.5">
                     <p className="text-[15px] font-semibold leading-tight text-white sm:text-[16px]">
                       {title}
-                      {activity_type && <span className="block font-normal text-white/90">{activity_type}</span>}
+                      {(city || activity_type) && <span className="block font-normal text-white/90">{[city, activity_type].filter(Boolean).join(" · ")}</span>}
                     </p>
                     <LuArrowRight className="mb-0.5 shrink-0 text-[#f2b84b] transition-transform duration-300 group-hover:translate-x-1" aria-hidden />
                   </div>

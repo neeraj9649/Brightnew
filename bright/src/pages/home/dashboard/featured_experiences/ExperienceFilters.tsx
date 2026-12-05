@@ -1,13 +1,13 @@
 import { motion } from "motion/react";
 import { LuBuilding2, LuLandmark, LuLayoutGrid, LuTreePalm } from "react-icons/lu";
 
-export type ExperienceFilter = "all" | "dubai" | "thailand" | "jaipur";
+export type ExperienceFilter = "all" | "dubai" | "thailand" | "rajasthan";
 
 const FILTERS = [
   { value: "all", label: "All Experiences", icon: LuLayoutGrid },
   { value: "dubai", label: "Dubai Experiences", icon: LuBuilding2 },
   { value: "thailand", label: "Thailand Experiences", icon: LuTreePalm },
-  { value: "jaipur", label: "Jaipur Experiences", icon: LuLandmark },
+  { value: "rajasthan", label: "Rajasthan Experiences", icon: LuLandmark },
 ] as const;
 
 interface ExperienceFiltersProps {
