@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, ExternalLink, Map as MapIcon, MessageSquare, Pencil, Plus, Star, Upload, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ExternalLink, Map as MapIcon, MessageSquare, Pencil, Plus, Star, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../services/api';
-import { Card, Empty, ErrorState, Skeleton, Tabs, fmtDateTime, useAsync } from '../ui';
+import { Card, Empty, ErrorState, Select, Skeleton, Tabs, fmtDateTime, useAsync } from '../ui';
 import StaffShell from './StaffShell';
 import TourDrawer from './TourDrawer';
 import WebsiteCatalogueCard, { CatalogueDeleteButton, catalogueGridStyle } from './WebsiteCatalogueCard';
@@ -11,6 +11,37 @@ import WebsiteCatalogueCard, { CatalogueDeleteButton, catalogueGridStyle } from 
 const WEBSITE = 'https://brightwingstravel.com';
 const tourLink = (id) => `${WEBSITE}/packages/${encodeURIComponent(id)}`;
 const PAGE = 15;
+const DESTINATIONS = ['Dubai', 'Rajasthan', 'Thailand'];
+const locationKey = (location) => location.trim().toLowerCase();
+
+function fetchCatalogue(limit, offset, location = '') {
+  const query = new URLSearchParams({ catalog: 'true', limit, offset });
+  if (location) query.set('location', location);
+  return api.get(`/admin/tours/items?${query}`);
+}
+
+async function loadCatalogue(offset, location) {
+  const data = await fetchCatalogue(PAGE, offset, location);
+  if (!location || Array.isArray(data.locations)) return data;
+
+  // Older API deployments ignore the location parameter and omit the locations list.
+  const batchSize = 100;
+  const first = await fetchCatalogue(batchSize, 0);
+  const tours = [...first.items];
+  for (let start = batchSize; start < first.total; start += batchSize) {
+    const page = await fetchCatalogue(batchSize, start);
+    tours.push(...page.items);
+  }
+  const matches = tours.filter((tour) => locationKey(tour.location || '') === locationKey(location));
+  return {
+    ...first,
+    locations: tours.map((tour) => tour.location).filter(Boolean),
+    items: matches.slice(offset, offset + PAGE),
+    total: matches.length,
+    limit: PAGE,
+    offset,
+  };
+}
 
 /** "Showing 16–30 of 42" with previous / next buttons. */
 function Pager({ offset, total, onChange }) {
@@ -32,7 +63,20 @@ const Stars = ({ n }) => <span style={{ color: '#f7921e', whiteSpace: 'nowrap' }
 export default function Tours() {
   const [tab, setTab] = useState('tours');
   const [offset, setOffset] = useState(0);
-  const list = useAsync(() => api.get(`/admin/tours/items?catalog=true&limit=${PAGE}&offset=${offset}`), [offset]);
+  const [location, setLocation] = useState('');
+  const [revision, setRevision] = useState(0);
+  const refreshCatalogue = () => setRevision((current) => current + 1);
+  const list = useAsync(() => loadCatalogue(offset, location), [offset, location, revision]);
+  const pickLocation = (value) => {
+    setLocation(value);
+    setOffset(0);
+  };
+  const locations = list.data?.locations || list.data?.items.map((tour) => tour.location) || [];
+  const locationOptions = new Map();
+  for (const name of [...DESTINATIONS, ...locations, location]) {
+    const key = locationKey(name || '');
+    if (key && !locationOptions.has(key)) locationOptions.set(key, name.trim());
+  }
   const [edit, setEdit] = useState(undefined); // undefined = closed, null = new, object = editing
   const pending = list.data?.pending_reviews || 0;
   const total = list.data?.total;
@@ -47,7 +91,7 @@ export default function Tours() {
     setUpdating(tour.id);
     try {
       await api.patch(`/admin/tours/items/${tour.id}/publication`, { is_published: !tour.is_published });
-      list.reload();
+      refreshCatalogue();
     } catch (error) {
       toast.error(error.message || 'Could not update');
     } finally {
@@ -55,65 +99,48 @@ export default function Tours() {
     }
   };
 
-  // Copies every tour and blog image that is not on the file server yet, 20 per call, until none are left.
-  // Links that fail are sent back as `skip`, so one broken image never stops the rest.
-  const [moving, setMoving] = useState(false);
-  const moveImages = async () => {
-    if (!window.confirm('Copy all tour and blog images to the file server and update their links? This can take a minute.')) return;
-    setMoving(true);
-    const skip = [];
-    let moved = 0;
-    const progress = toast.loading('Moving images…');
-    try {
-      for (let round = 0; round < 100; round += 1) {
-        const res = await api.post('/admin/media/move-site-images?limit=20', { skip });
-        moved += res.moved;
-        skip.push(...res.failed.map((f) => f.url));
-        toast.loading(`Moving images… ${moved} moved${res.remaining ? `, ${res.remaining} left` : ''}`, { id: progress });
-        if (!res.remaining || (!res.moved && !res.failed.length)) break;
-      }
-      toast.dismiss(progress);
-      if (skip.length) toast.error(`${moved} images moved. ${skip.length} could not be copied and were left as they are.`, { duration: 8000 });
-      else toast.success(moved ? `${moved} images moved to the file server.` : 'All images are already on the file server.');
-      list.reload();
-    } catch (e) {
-      toast.dismiss(progress);
-      toast.error(e.message || 'Could not move the images');
-    } finally {
-      setMoving(false);
-    }
-  };
-
   return (
     <StaffShell active="tours" title="Tours" sub="Manage the individual experiences and holiday packages published on the website."
       actions={tab === 'tours' && (
-        <div className="pt-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="pt-btn ghost" disabled={moving} onClick={moveImages} title="Copy tour and blog images to the file server"><Upload size={17} /> {moving ? 'Moving images…' : 'Move images to file server'}</button>
-          <button type="button" className="pt-btn" onClick={() => setEdit(null)}><Plus size={17} /> New tour</button>
-        </div>
+        <button type="button" className="pt-btn" onClick={() => setEdit(null)}><Plus size={17} /> New tour</button>
       )}>
       <div style={{ marginBottom: 18 }}>
         <Tabs value={tab} onChange={setTab} tabs={[['tours', 'Tours'], ['reviews', pending ? `Reviews (${pending} waiting)` : 'Reviews']]} />
       </div>
-      {tab === 'reviews' ? <Reviews onChange={list.reload} /> : list.loading && !list.data ? <Skeleton h={220} /> : list.error ? <ErrorState onRetry={list.reload} /> : !list.data.items.length ? (
-        <Card><Empty icon={MapIcon} title="No tours yet" action={<button type="button" className="pt-btn" onClick={() => setEdit(null)}>Add the first tour</button>}>Create an individual experience or holiday package with photos and travel details.</Empty></Card>
+      {tab === 'tours' && (
+        <div style={{ maxWidth: 168, marginBottom: 18 }}>
+          <label className="pt-field">
+            <span className="pt-label">Location</span>
+            <Select style={{ minHeight: 36, borderRadius: 9 }} value={location} onChange={(event) => pickLocation(event.target.value)} disabled={list.loading}>
+              <option value="">All locations</option>
+              {[...locationOptions].sort(([a], [b]) => a.localeCompare(b)).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </Select>
+          </label>
+        </div>
+      )}
+      {tab === 'reviews' ? <Reviews onChange={refreshCatalogue} /> : list.loading ? <Skeleton h={220} /> : list.error ? <ErrorState onRetry={list.reload} /> : !list.data.items.length ? (
+        location ? (
+          <Card><Empty icon={MapIcon} title={`No tours in ${locationOptions.get(location)}`} action={<button type="button" className="pt-btn ghost" onClick={() => pickLocation('')}>Show all locations</button>} /></Card>
+        ) : <Card><Empty icon={MapIcon} title="No tours yet" action={<button type="button" className="pt-btn" onClick={() => setEdit(null)}>Add the first tour</button>}>Create an individual experience or holiday package with photos and travel details.</Empty></Card>
       ) : (
         <>
           <div style={catalogueGridStyle}>
             {list.data.items.map((t) => (
               <WebsiteCatalogueCard key={t.id} image={t.card_image} title={t.title} published={t.is_published} featured={t.is_featured}
-                details={[t.package_type === 'holiday' ? 'Holiday package' : 'Individual package', t.location, t.duration].filter(Boolean).join(' · ')}>
+                details={[t.package_type === 'holiday' ? 'Holiday package' : 'Individual package', t.location, t.city, t.duration].filter(Boolean).join(' · ')}>
                 <button type="button" className="pt-btn ghost sm" onClick={() => setEdit(t)}><Pencil size={14} /> Edit</button>
                 <button type="button" className="pt-btn ghost sm" disabled={updating !== null} onClick={() => togglePublished(t)}>{t.is_published ? 'Hide' : 'Publish'}</button>
                 {t.is_published && <a className="pt-btn ghost sm" href={tourLink(t.id)} target="_blank" rel="noreferrer"><ExternalLink size={14} /> View</a>}
-                <CatalogueDeleteButton endpoint={`/admin/tours/items/${t.id}`} title={t.title} itemType="tour" onDeleted={list.reload} />
+                <CatalogueDeleteButton endpoint={`/admin/tours/items/${t.id}`} title={t.title} itemType="tour" onDeleted={refreshCatalogue} />
               </WebsiteCatalogueCard>
             ))}
           </div>
           <Pager offset={offset} total={list.data.total} onChange={setOffset} />
         </>
       )}
-      {edit !== undefined && <TourDrawer tour={edit} onClose={() => setEdit(undefined)} onSaved={() => { setEdit(undefined); if (edit || offset === 0) list.reload(); else setOffset(0); }} />}
+      {edit !== undefined && <TourDrawer tour={edit} onClose={() => setEdit(undefined)} onSaved={() => { setEdit(undefined); if (edit || offset === 0) refreshCatalogue(); else setOffset(0); }} />}
     </StaffShell>
   );
 }

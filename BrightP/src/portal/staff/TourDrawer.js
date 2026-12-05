@@ -20,6 +20,8 @@ const rowGroups = [
   ], limit: 20 },
 ];
 
+const RAJASTHAN_CITIES = ['Jaipur', 'Jaisalmer', 'Jodhpur', 'Udaipur'];
+
 const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
 const withKeys = (rows = []) => rows.map((row) => ({ ...row, key: crypto.randomUUID() }));
 const stripKeys = (rows) => rows.map(({ key, ...row }) => row);
@@ -30,11 +32,14 @@ const blankRow = ({ fields, photo }) => ({
 
 function initialForm(tour) {
   const content = tour?.presentation;
+  const location = tour?.location || '';
+  const legacyCity = RAJASTHAN_CITIES.find((city) => city.toLowerCase() === location.trim().toLowerCase());
   return {
     package_type: tour?.package_type || '',
     title: tour?.title || '',
     headline: tour?.headline || '',
-    location: tour?.location || '',
+    location: legacyCity ? 'Rajasthan' : location,
+    city: tour?.city || legacyCity || '',
     duration: tour?.duration || '',
     activity_type: tour?.activity_type || '',
     audience: content?.audience || '',
@@ -85,6 +90,7 @@ function RepeatableFields({ group, rows, add, update, remove, onUploadChange }) 
 
 export default function TourDrawer({ tour, onClose, onSaved }) {
   const [form, setForm] = useState(() => initialForm(tour));
+  const isRajasthan = form.location.trim().toLowerCase() === 'rajasthan';
   const [busy, setBusy] = useState(false);
   const [uploads, setUploads] = useState(0);
   const [error, setError] = useState('');
@@ -111,7 +117,7 @@ export default function TourDrawer({ tour, onClose, onSaved }) {
     const body = {
       ...tour,
       package_type: form.package_type, title: form.title, headline: form.headline, location: form.location,
-      duration: form.duration, activity_type: form.activity_type, card_image: form.card_image,
+      city: isRajasthan ? form.city : '', duration: form.duration, activity_type: form.activity_type, card_image: form.card_image,
       slider_images: form.slider_images.map(({ url }) => url), overview: form.overview, highlights: lines(form.highlights),
       faqs: stripKeys(form.faqs), is_published: form.is_published, is_featured: form.is_featured,
       sort_order: Number(form.sort_order) || 0,
@@ -156,14 +162,22 @@ export default function TourDrawer({ tour, onClose, onSaved }) {
               <Input {...bind('headline', 'Page title')} maxLength={300} />
             </Field>
             <div className="pt-grid2">
-              <Field label="Location" optional hint="Shown above the heading, on listing cards, and used for destination filters. Choose Dubai, Thailand, or Jaipur to list the package on its destination page.">
-                <Input {...bind('location', 'Location')} maxLength={120} list="tour-destinations" placeholder="Choose or enter a location" />
+              <Field label="Destination" optional hint="Choose Dubai, Thailand, or Rajasthan to list the tour on that destination page.">
+                <Input {...bind('location', 'Destination')} maxLength={120} list="tour-destinations" placeholder="Choose or enter a location" />
                 <datalist id="tour-destinations">
                   <option value="Dubai" />
                   <option value="Thailand" />
-                  <option value="Jaipur" />
+                  <option value="Rajasthan" />
                 </datalist>
               </Field>
+              {isRajasthan && (
+                <Field label="City" optional hint="Choose or enter a city. Leave it blank for tours that cover several cities.">
+                  <Input {...bind('city', 'City')} maxLength={120} list="tour-rajasthan-cities" placeholder="Choose or enter a city" />
+                  <datalist id="tour-rajasthan-cities">
+                    {RAJASTHAN_CITIES.map((city) => <option key={city} value={city} />)}
+                  </datalist>
+                </Field>
+              )}
               <Field label="Duration" optional hint="Shown on listing cards and under the heading. Start with a number for duration sorting.">
                 <Input {...bind('duration', 'Duration')} maxLength={120} placeholder="5 days / 4 nights" />
               </Field>
