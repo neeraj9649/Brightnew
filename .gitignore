@@ -18,5 +18,3 @@ coverage/
 # Build output and zipped builds are never committed or uploaded
 *-build.zip
 build.zip
-
-/bright/public/videos/
