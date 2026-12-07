@@ -3,16 +3,19 @@ import { expect, it, vi } from "vitest";
 import { stories } from "../data/home";
 import StoryCard from "../modules/home/components/StoryCard";
 
-it("opens the Thailand video with playback controls and its poster", () => {
+it.each([
+  ["dubai", /play video: Our Dubai/i, "/videos/DUBAI%20_%20Travel.mp4"],
+  ["thailand", /play video: Thailand/i, "/videos/thailand_full_video.mp4"],
+])("opens the %s video with playback controls and its poster", (id, buttonName, videoSrc) => {
   const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
-  const story = stories.find(({ id }) => id === "thailand")!;
+  const story = stories.find((story) => story.id === id)!;
   const { unmount } = render(<StoryCard story={story} />);
 
   try {
-    fireEvent.click(screen.getByRole("button", { name: /play video: Thailand/i }));
+    fireEvent.click(screen.getByRole("button", { name: buttonName }));
     const dialog = screen.getByRole("dialog");
     const video = within(dialog).getByLabelText(story.quote);
-    expect(video).toHaveAttribute("src", "/videos/thailand_full_video.MP4");
+    expect(video).toHaveAttribute("src", videoSrc);
     expect(video).toHaveAttribute("poster", story.poster);
     expect(video).toHaveAttribute("controls");
     expect(play).toHaveBeenCalled();

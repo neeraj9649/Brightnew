@@ -32,6 +32,8 @@ Options -Indexes
   RewriteCond %{HTTPS} off
   RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+  RewriteRule ^public/tour-enquiries/ enquiry-session.php [L]
+
   RewriteRule ^index\.html$ - [L]
   RewriteRule ^(?:assets|js|css|videos)/ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f

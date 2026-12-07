@@ -80,13 +80,13 @@ export const stories: StoryItem[] = [
   {
     id: "dubai",
     poster: DubaiRoadImg,
-    video: "/videos/dubai.mp4",
+    video: `${import.meta.env.BASE_URL}videos/DUBAI%20_%20Travel.mp4`,
     quote: "Our Dubai trip was perfectly planned!",
   },
   {
     id: "thailand",
     poster: ThailandViewImg,
-    video: `${import.meta.env.BASE_URL}videos/thailand_full_video.MP4`,
+    video: `${import.meta.env.BASE_URL}videos/thailand_full_video.mp4`,
     quote: "Thailand was a dream come true!",
   },
 ];
