@@ -59,11 +59,11 @@ export const offices = (
       name: "India Office",
       city: "Jaipur",
       flag: "🇮🇳",
-      address: ["Office No. G-2, Vinayak Residency,", "Shiv Vihar, AB Lalpura, Gandhi Path West,", "Jaipur – 302021, Rajasthan, India."],
+      address: ["Office no 405 Jagdamba Tower Amarpali Circle, Vaishali Nagar, Jaipur 302021"],
       phone: PHONE_IN,
       // pinned place: "Bright Wings Travel and Tourism" (Jaipur)
       mapQuery: "26.9214908,75.7542774",
-      mapsUrl: "https://maps.app.goo.gl/2Pxt4JNhZiJEWiBv6",
+      mapsUrl: "https://maps.app.goo.gl/C9D19mZaJq8idg7E9",
     },
   ] satisfies Office[]
 ).map((o) => ({ ...o, links: officeLinks(o) }));

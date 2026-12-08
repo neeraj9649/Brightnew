@@ -21,12 +21,12 @@ const CONTACTS: { icon: IconType; label: string; lines: { text: string; href: st
 ];
 
 const ADDRESSES = [
-  "India: Office No G-2, Vinayak Residency, Shiv Vihar, AB Lalpura Gandhi Path West, Jaipur – 302021",
-  "Dubai: Zak Holdings Building, First Floor, Office # 103, Al Quoz 3, Dubai, UAE",
+  "India: Office no 405 Jagdamba Tower Amarpali Circle, Vaishali Nagar, Jaipur 302021",
+  "Dubai: Zak Holdings Building, First Floor, Office 103, Al Quoz 3, Dubai, UAE",
 ];
 
 const SOCIALS = [
-  { icon: FaFacebookF, label: "Facebook", href: "https://facebook.com" },
+  { icon: FaFacebookF, label: "Facebook", href: "https://www.facebook.com/share/1C9uCtRuUk/?mibextid=wwXIfr" },
   { icon: FaInstagram, label: "Instagram", href: "https://www.instagram.com/brightwingstours/?hl=en" },
 ];
 
@@ -38,16 +38,14 @@ const DESTINATIONS = [
 
 const USEFUL_LINKS = [
   { label: "About Us", to: "/about" },
-  { label: "Destination", to: "/#destinations" },
-  { label: "News & blog", to: "/blog" },
-  { label: "Meet the Guide", to: "/guides" },
+  { label: "Destinations", to: "/packages" },
+  // { label: "News & blog", to: "/blog" },
   { label: "Contacts", to: "/contact" },
 ];
 
 const LEGAL = [
   { label: "Terms & Conditions", to: "/terms" },
   { label: "Privacy Policy", to: "/privacy-policy" },
-  { label: "Sitemap", to: "/sitemap" },
 ];
 
 const Heading = ({ children }: { children: string }) => (
@@ -164,7 +162,6 @@ const Footer = () => (
       <div className="mx-auto flex min-h-16 max-w-7xl flex-col items-center justify-center gap-2 px-4 py-3 text-center text-xs text-white/90 sm:flex-row sm:justify-between sm:px-6 sm:text-left">
         <p>© {new Date().getFullYear()} Bright Wings Travel &amp; Tourism. All Rights Reserved.</p>
         <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1" aria-label="Legal">
-          <a href="/hero-photo-credits.txt" className={linkHover}>Photo credits</a>
           {LEGAL.map((l) => (
             <Link key={l.label} to={l.to} className={linkHover}>
               {l.label}

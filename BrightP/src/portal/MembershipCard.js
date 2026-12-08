@@ -56,7 +56,7 @@ export function CardFront({ name, code, tier = 'Member', validUntil }) {
       <div className="bwc-code">{code || '—'}</div>
       <i className="bwc-rule" />
       <div className="bwc-tier">{tier === 'Member' ? 'MEMBER' : `${String(tier).toUpperCase()} MEMBER`}</div>
-      <small className="bwc-label bwc-l-valid">VALID TO</small>
+      <small className="bwc-label bwc-l-valid">VALID THRU</small>
       <div className="bwc-valid">{formatValidThru(validUntil)}</div>
     </div>
   );

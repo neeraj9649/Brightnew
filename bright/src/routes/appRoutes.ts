@@ -4,6 +4,8 @@ import type { AppRoute } from "../types/route";
 import { Home, AboutUs, Dubai, Thailand, Rajasthan, Packages, PackageDetail, Enquiry, Contact, ServiceDetail, NotFound } from "../pages";
 
 import { StoriesPage, StoryDetailPage } from "../pages/home/dashboard/stories/StoryPages";
+import Terms from "../pages/legal/Terms";
+import PrivacyPolicy from "../pages/legal/PrivacyPolicy";
 
 function LegacyJaipurRoute() {
   const { search, hash } = useLocation();
@@ -25,5 +27,7 @@ export const appRoutes: AppRoute[] = [
   { path: "stories", element: StoriesPage },
   { path: "stories/:id", element: StoryDetailPage },
   { path: "contact", element: Contact },
+  { path: "terms", element: Terms },
+  { path: "privacy-policy", element: PrivacyPolicy },
   { path: "*", element: NotFound },
 ];
